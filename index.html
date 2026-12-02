@@ -1,0 +1,2905 @@
+<!DOCTYPE html>
+<html lang="id" class="dark"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Undian Modern — Live Stage Lobby</title>
+    
+    <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@500;600;700;800;900&amp;display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                    },
+                    colors: {
+                        obsidian: '#050508',
+                        neonCyan: '#00F5D4',
+                        neonMagenta: '#FF007F',
+                        neonViolet: '#8B5CF6',
+                        neonGold: '#FFD166',
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'float-glow': 'floatGlow 8s ease-in-out infinite alternate',
+                    },
+                    keyframes: {
+                        floatGlow: {
+                            '0%': { transform: 'translate(0px, 0px) scale(1)' },
+                            '100%': { transform: 'translate(40px, -30px) scale(1.12)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Pengaturan Dasar & Anti-Scroll untuk Layar Panggung LED */
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        
+        input, textarea, [contenteditable="true"] {
+            user-select: text;
+            -webkit-user-select: text;
+        }
+
+        html, body {
+            width: 100vw;
+            height: 100vh;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            transition: background-color 0.35s ease;
+        }
+
+        /* Mode Latar Belakang */
+        body.bg-stage {
+            background-color: #050508;
+        }
+        body.bg-pure-black {
+            background-color: #000000;
+        }
+        body.bg-transparent {
+            background-color: transparent !important;
+        }
+
+        /* Custom Scrollbar untuk Drawer Operator */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 999px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.18);
+            border-radius: 999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(0, 245, 212, 0.5);
+        }
+
+        /* Lencana Peserta Mengambang (Floating Pill) */
+        .participant-pill {
+            position: absolute;
+            top: 0;
+            left: 0;
+            will-change: transform;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            border-radius: 9999px;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            transition: box-shadow 0.15s ease, border-color 0.15s ease, background-color 0.15s ease, opacity 0.25s ease;
+            white-space: nowrap;
+            pointer-events: auto;
+            cursor: default;
+        }
+
+        /* Animasi Pop-in saat nama baru masuk */
+        @keyframes popIn {
+            0% {
+                opacity: 0;
+                filter: blur(6px);
+            }
+            100% {
+                opacity: 1;
+                filter: blur(0px);
+            }
+        }
+        .pill-enter {
+            animation: popIn 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* Sorotan aktif saat proses pengacakan */
+        .pill-highlighted {
+            z-index: 40 !important;
+            background: linear-gradient(135deg, rgba(0, 245, 212, 0.35), rgba(139, 92, 246, 0.45)) !important;
+            border-color: #00F5D4 !important;
+            box-shadow: 0 0 28px rgba(0, 245, 212, 0.85), 0 0 60px rgba(139, 92, 246, 0.6) !important;
+            color: #FFFFFF !important;
+        }
+
+        .pill-dimmed {
+            opacity: 0.35;
+        }
+
+        /* Tombol Utama Acak Pemenang */
+        .btn-spin-glow {
+            background: linear-gradient(135deg, #00F5D4 0%, #3B82F6 50%, #8B5CF6 100%);
+            box-shadow: 0 0 30px rgba(0, 245, 212, 0.4), 0 10px 25px -5px rgba(139, 92, 246, 0.5);
+            transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .btn-spin-glow:hover:not(:disabled) {
+            transform: translateY(-2px) scale(1.03);
+            box-shadow: 0 0 45px rgba(0, 245, 212, 0.7), 0 15px 35px -5px rgba(255, 0, 127, 0.5);
+        }
+        .btn-spin-glow:active:not(:disabled) {
+            transform: translateY(1px) scale(0.98);
+        }
+        .btn-spin-glow:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            filter: grayscale(0.4);
+        }
+
+        /* Kartu Pemenang Emas */
+        @keyframes winnerCardReveal {
+            0% {
+                opacity: 0;
+                transform: scale(0.7) translateY(30px);
+            }
+            70% {
+                opacity: 1;
+                transform: scale(1.03) translateY(-4px);
+            }
+            100% {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+        }
+        /* Gelembung Pemenang Tanpa Frame (Pop-Up Floating Bubble) */
+        @keyframes winnerBubblePop {
+            0% {
+                opacity: 0;
+                transform: scale(0.35) translateY(25px);
+                filter: blur(8px);
+            }
+            65% {
+                opacity: 1;
+                transform: scale(1.06) translateY(-4px);
+                filter: blur(0px);
+            }
+            100% {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+                filter: blur(0px);
+            }
+        }
+        @keyframes bubbleGentleFloat {
+            0%, 100% {
+                transform: translateY(0px);
+            }
+            50% {
+                transform: translateY(-7px);
+            }
+        }
+        .winner-bubble-pill {
+            animation: winnerBubblePop 0.55s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+            background: radial-gradient(circle at 25% 20%, rgba(255, 209, 102, 0.32), rgba(14, 14, 24, 0.94) 72%);
+            box-shadow: 0 0 45px rgba(255, 209, 102, 0.45), 0 18px 40px rgba(0, 0, 0, 0.65), inset 0 1px 1px rgba(255, 255, 255, 0.4);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            transition: transform 0.25s ease, box-shadow 0.25s ease;
+        }
+        .winner-bubble-pill:hover {
+            transform: scale(1.04);
+            box-shadow: 0 0 60px rgba(255, 209, 102, 0.65), 0 20px 45px rgba(0, 0, 0, 0.75);
+        }
+        .winner-bubble-float-wrap {
+            animation: bubbleGentleFloat 3.6s ease-in-out infinite;
+        }
+
+        /* Hilangkan panah default pada input number */
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+
+        /* Judul Acara Editable */
+        [contenteditable="true"]:focus {
+            outline: 2px dashed rgba(0, 245, 212, 0.6);
+            outline-offset: 6px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.04);
+        }
+
+        /* Laser Pointer Merah Kecil Pengganti Kursor Bawaan */
+        body.laser-cursor-active,
+        body.laser-cursor-active * {
+            cursor: none !important;
+        }
+        body.laser-cursor-active input,
+        body.laser-cursor-active textarea,
+        body.laser-cursor-active [contenteditable="true"] {
+            cursor: text !important;
+        }
+
+        #laser-pointer-dot {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 10px;
+            height: 10px;
+            border-radius: 9999px;
+            background: radial-gradient(circle, #FFFFFF 0%, #FF2A4B 48%, #FF002B 100%);
+            box-shadow: 0 0 8px 2px rgba(255, 20, 55, 0.9), 0 0 20px 5px rgba(255, 0, 43, 0.45);
+            pointer-events: none;
+            z-index: 9999;
+            transform: translate3d(-100px, -100px, 0);
+            transition: width 0.14s ease, height 0.14s ease, box-shadow 0.14s ease, opacity 0.2s ease;
+            opacity: 0;
+            will-change: transform;
+        }
+        #laser-pointer-dot.is-hovering {
+            width: 14px;
+            height: 14px;
+            box-shadow: 0 0 12px 3px rgba(255, 35, 70, 1), 0 0 28px 8px rgba(255, 0, 43, 0.65);
+        }
+        #laser-pointer-dot.is-clicking {
+            width: 7px;
+            height: 7px;
+            box-shadow: 0 0 16px 5px rgba(255, 255, 255, 0.95), 0 0 32px 10px rgba(255, 0, 43, 0.85);
+        }
+    </style>
+</head>
+<body class="bg-stage text-white overflow-hidden relative laser-cursor-active">
+    <!-- Ambient Stage Glow (hanya terlihat di mode 'stage') -->
+    <div id="ambient-bg" class="fixed inset-0 pointer-events-none z-0 overflow-hidden transition-opacity duration-500">
+        <div class="absolute -top-32 -left-32 w-[45vw] h-[45vw] rounded-full bg-neonViolet/15 blur-[140px] animate-float-glow"></div>
+        <div class="absolute -bottom-40 -right-24 w-[50vw] h-[50vw] rounded-full bg-neonCyan/10 blur-[150px] animate-pulse-slow"></div>
+        <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[35vw] h-[35vw] rounded-full bg-neonMagenta/10 blur-[130px]"></div>
+    </div>
+
+    <!-- HUD Atas: Baris Atas Sejajar (Dropdown Hadiah, Daftar Peserta, Kontrol) & Tengah Bawahnya (Judul, Gambar, Nama Hadiah) -->
+    <header id="stage-header" class="fixed top-0 left-0 right-0 z-30 px-4 sm:px-6 pt-4 sm:pt-5 pb-2 flex flex-col pointer-events-none">
+        <!-- Baris 1: Sejajar Menyamping (Kiri: Dropdown Hadiah & Panel Daftar Peserta, Kanan: Kontrol & Panel Operator) -->
+        <div class="w-full flex items-start justify-between gap-3">
+            <!-- Kiri: Dropdown Pilih Hadiah & Daftar Peserta Sejajar Menyamping -->
+            <div class="flex flex-wrap items-start gap-2.5 pointer-events-auto shrink-0">
+                <!-- Dropdown Pilih Hadiah di Pojok Kiri Atas -->
+                <div class="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#0C0C14]/85 border border-neonGold/40 backdrop-blur-md shadow-lg max-w-[220px] sm:max-w-[260px] h-10 shrink-0">
+                    <span class="text-sm shrink-0">🎁</span>
+                    <select id="stage-prize-select" onchange="selectActivePrize(this.value)" title="Pilih hadiah yang sedang diundi" class="bg-transparent text-xs sm:text-sm font-bold text-neonGold focus:outline-none truncate pr-1 cursor-pointer w-full">
+                        <option value="" class="bg-[#0C0C12] text-slate-300">— Tanpa Label Hadiah —</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Kanan: Tombol Audio, Fullscreen & Panel Operator -->
+            <div id="top-right-stage-controls" class="flex items-center gap-2 pointer-events-auto shrink-0">
+                <button onclick="openStagePage()" title="Munculkan Stage Page (Layar Panggung Penuh)" class="flex items-center gap-1.5 px-3.5 py-2.5 rounded-full bg-neonCyan/15 hover:bg-neonCyan/25 border border-neonCyan/50 backdrop-blur-md text-neonCyan font-extrabold text-xs sm:text-sm shadow-lg transition cursor-pointer whitespace-nowrap">
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
+                    </svg>
+                    <span>Stage Page</span>
+                </button>
+
+                <button onclick="toggleAudio()" title="Aktifkan/Matikan Efek Suara" class="p-2.5 sm:p-3 rounded-full bg-white/[0.06] hover:bg-white/[0.14] border border-white/15 backdrop-blur-md text-slate-200 transition cursor-pointer">
+                    <svg id="icon-sound-on" class="w-5 h-5 text-neonCyan" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path>
+                    </svg>
+                    <svg id="icon-sound-off" class="w-5 h-5 text-slate-500 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"></path>
+                    </svg>
+                </button>
+
+                <button onclick="toggleFullscreen()" title="Layar Penuh (Tombol F)" class="p-2.5 sm:p-3 rounded-full bg-white/[0.06] hover:bg-white/[0.14] border border-white/15 backdrop-blur-md text-slate-200 transition cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path>
+                    </svg>
+                </button>
+
+                <button onclick="openDrawer('participants')" class="flex items-center gap-2 px-4 py-2.5 rounded-full bg-white/[0.08] hover:bg-white/[0.16] border border-white/20 backdrop-blur-md text-white font-bold text-xs sm:text-sm shadow-lg transition cursor-pointer whitespace-nowrap">
+                    <svg class="w-4 h-4 text-neonCyan" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path>
+                    </svg>
+                    <span class="hidden sm:inline">Panel Operator</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Baris 2 (Satu Step di Bawah): Tengah Atas — Judul Acara, Gambar Hadiah & Nama Hadiah Aktif -->
+        <div class="hidden md:flex fixed top-4 left-1/2 -translate-x-1/2 z-20 flex-col items-center text-center pointer-events-auto px-4">
+            <h1 id="event-title" contenteditable="true" spellcheck="false" title="Klik untuk mengubah judul acara" class="text-xl lg:text-3xl font-black tracking-tight text-white drop-shadow-[0_2px_20px_rgba(0,245,212,0.3)] cursor-text px-3 py-0.5 transition whitespace-nowrap">
+                GRAND DOORPRIZE 2026
+            </h1>
+
+            <!-- Etalase Gambar Hadiah & Nama Hadiah di Bawah Judul -->
+            <div id="stage-prize-showcase" class="hidden flex-col items-center mt-2.5 transition-all duration-300">
+                <div id="stage-prize-image-wrap" class="hidden mb-2 p-1.5 rounded-2xl bg-white/[0.06] border border-neonGold/50 backdrop-blur-md shadow-[0_0_30px_rgba(255,209,102,0.28)]">
+                    <img id="stage-prize-image" src="" alt="Gambar Hadiah" onerror="this.parentElement.classList.add('hidden')" class="h-20 lg:h-24 w-auto max-w-[200px] object-contain rounded-xl">
+                </div>
+                <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-neonGold/15 border border-neonGold/55 backdrop-blur-md shadow-[0_0_20px_rgba(255,209,102,0.22)]">
+                    <span class="text-sm">🎁</span>
+                    <span id="stage-prize-title" class="text-xs lg:text-sm font-black tracking-wide text-neonGold">Nama Hadiah</span>
+                    <span id="stage-prize-meta" class="hidden text-xs font-bold text-neonCyan">• Keterangan</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Judul Mobile & Etalase Hadiah Mobile -->
+    <div class="md:hidden fixed top-24 left-0 right-0 z-20 text-center px-4 pointer-events-none flex flex-col items-center">
+        <h1 id="event-title-mobile" contenteditable="true" spellcheck="false" class="text-xl font-black tracking-tight text-white pointer-events-auto inline-block px-2">
+            GRAND DOORPRIZE 2026
+        </h1>
+        <div id="stage-prize-showcase-mobile" class="hidden flex-col items-center mt-1.5 pointer-events-auto">
+            <div id="stage-prize-image-wrap-mobile" class="hidden mb-1 p-1 rounded-xl bg-white/[0.06] border border-neonGold/50 backdrop-blur-md shadow-lg">
+                <img id="stage-prize-image-mobile" src="" alt="Gambar Hadiah" onerror="this.parentElement.classList.add('hidden')" class="h-14 w-auto max-w-[140px] object-contain rounded-lg">
+            </div>
+            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-neonGold/15 border border-neonGold/50 backdrop-blur-md">
+                <span class="text-xs">🎁</span>
+                <span id="stage-prize-title-mobile" class="text-[11px] font-black text-neonGold">Nama Hadiah</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ARENA UTAMA LOBI MENGAMBANG (60 FPS CANVAS) -->
+    <main id="lobby-arena" class="fixed inset-0 z-10 overflow-hidden pointer-events-none">
+        <canvas id="lobby-canvas" class="w-full h-full block"></canvas>
+
+        <!-- Empty State saat belum ada peserta -->
+        <div id="empty-state" class="hidden absolute inset-0 flex-col items-center justify-center text-center p-6 pointer-events-auto">
+            <div class="w-20 h-20 rounded-3xl bg-white/5 border border-white/15 flex items-center justify-center text-4xl mb-5 shadow-2xl">
+                🎟️
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-black text-white mb-2">Lobi Undian Masih Kosong</h2>
+            <p class="text-sm text-slate-400 max-w-md mb-6 leading-relaxed">
+                Tambahkan daftar nama peserta melalui Panel Operator atau muat data simulasi untuk mulai mengacak pemenang.
+            </p>
+            <div class="flex flex-wrap items-center justify-center gap-3">
+                <button onclick="openDrawer('participants')" class="px-6 py-3 rounded-full bg-neonCyan text-obsidian font-extrabold text-sm hover:brightness-110 transition cursor-pointer">
+                    + Input Daftar Peserta
+                </button>
+                <button onclick="loadSampleData()" class="px-6 py-3 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold text-sm border border-white/15 transition cursor-pointer">
+                    Muat 30 Nama Contoh
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- HUD Bawah: Bar Kontrol Jumlah Pemenang & Tombol Aksi Utama "ACAK PEMENANG" -->
+    <footer id="stage-footer" class="fixed bottom-0 left-0 right-0 z-30 pb-5 sm:pb-7 pt-3 px-4 flex flex-col items-center justify-center pointer-events-none">
+        <!-- Tombol Hide / Show & Stage Page di Pojok Kiri Bawah -->
+        <div id="bottom-left-action-group" class="fixed bottom-5 sm:bottom-7 left-4 sm:left-6 z-30 pointer-events-auto flex items-center gap-2">
+            <button id="btn-bottom-left-toggle" onclick="toggleBottomLeftStageElements()" title="Sembunyikan atau tampilkan Daftar Peserta, Suara, Fullscreen & Panel Operator" class="flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#0C0C14]/85 hover:bg-white/[0.14] border border-white/15 backdrop-blur-md text-xs font-extrabold text-slate-200 hover:text-neonCyan shadow-lg transition cursor-pointer">
+                <svg id="icon-bl-hide" class="w-4 h-4 text-neonCyan shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"></path>
+                </svg>
+                <svg id="icon-bl-show" class="w-4 h-4 text-neonGold hidden shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
+                </svg>
+                <span id="btn-bottom-left-text">Hide</span>
+            </button>
+
+            <button id="btn-stage-page-bottom" onclick="openStagePage()" title="Munculkan Stage Page (Layar Panggung Penuh)" class="flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-neonCyan/15 hover:bg-neonCyan/25 border border-neonCyan/50 backdrop-blur-md text-xs font-extrabold text-neonCyan shadow-lg transition cursor-pointer">
+                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
+                </svg>
+                <span>Stage Page</span>
+            </button>
+        </div>
+
+        <div class="pointer-events-auto flex flex-col items-center gap-2.5">
+            
+            <!-- Bar Kontrol Cepat Jumlah Pemenang (Quick Winner Count Selector) -->
+            <div id="quick-winner-count-bar" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0C0C14]/85 border border-white/15 backdrop-blur-xl shadow-xl transition-all duration-300">
+                <span class="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-300 pl-1.5 pr-1 flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5 text-neonGold" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"></path></svg>
+                    <span>Pemenang:</span>
+                </span>
+                
+                <div class="flex items-center gap-1">
+                    <button onclick="setWinnerCount(1)" data-wcount="1" class="wcount-preset-btn w-7 h-7 sm:w-8 sm:h-8 rounded-full text-xs font-extrabold transition cursor-pointer bg-white/5 text-slate-300 hover:bg-white/15">1</button>
+                    <button onclick="setWinnerCount(2)" data-wcount="2" class="wcount-preset-btn w-7 h-7 sm:w-8 sm:h-8 rounded-full text-xs font-extrabold transition cursor-pointer bg-white/5 text-slate-300 hover:bg-white/15">2</button>
+                    <button onclick="setWinnerCount(3)" data-wcount="3" class="wcount-preset-btn w-7 h-7 sm:w-8 sm:h-8 rounded-full text-xs font-extrabold transition cursor-pointer bg-white/5 text-slate-300 hover:bg-white/15">3</button>
+                    <button onclick="setWinnerCount(5)" data-wcount="5" class="wcount-preset-btn w-7 h-7 sm:w-8 sm:h-8 rounded-full text-xs font-extrabold transition cursor-pointer bg-white/5 text-slate-300 hover:bg-white/15">5</button>
+                    <button onclick="setWinnerCount(10)" data-wcount="10" class="wcount-preset-btn w-7 h-7 sm:w-8 sm:h-8 rounded-full text-xs font-extrabold transition cursor-pointer bg-white/5 text-slate-300 hover:bg-white/15">10</button>
+                </div>
+
+                <div class="h-4 w-[1px] bg-white/15 mx-0.5"></div>
+
+                <!-- Input Angka Kustom Cepat -->
+                <div class="flex items-center gap-1 pr-1" title="Jumlah pemenang kustom sekali acak">
+                    <input id="quick-winner-custom-input" type="number" min="1" max="500" value="1" onchange="setWinnerCount(this.value)" onkeydown="if(event.key==='Enter'){this.blur();}" class="w-11 h-7 sm:h-8 rounded-full bg-white/10 border border-white/15 focus:border-neonCyan focus:outline-none text-center font-mono text-xs font-bold text-neonCyan">
+                </div>
+            </div>
+
+            <!-- Tombol Utama Acak Pemenang -->
+            <button id="btn-draw" onclick="handleMainDrawButtonClick()" class="btn-spin-glow px-8 sm:px-12 py-3.5 sm:py-4 rounded-full text-obsidian font-black text-lg sm:text-2xl tracking-wider uppercase flex items-center gap-3 cursor-pointer whitespace-nowrap">
+                <svg id="draw-icon" class="w-6 h-6 sm:w-7 sm:h-7 shrink-0" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path>
+                </svg>
+                <span id="btn-draw-text">START</span>
+            </button>
+
+            <span id="draw-hint" class="text-[11px] text-slate-400 tracking-wide">
+                Tekan <kbd class="px-1.5 py-0.5 rounded bg-white/10 text-slate-200 font-mono">Spasi</kbd> untuk <span id="hint-action-label">mengacak</span> • <kbd class="px-1.5 py-0.5 rounded bg-white/10 text-slate-200 font-mono">Tab</kbd> Panel Operator
+            </span>
+        </div>
+    </footer>
+
+    <!-- MODAL SPOTLIGHT PEMENANG (GELEMBUNG POP-UP BESAR TANPA FRAME) -->
+    <div id="winner-modal" class="fixed inset-0 z-40 hidden items-center justify-center p-4 sm:p-8 bg-black/75 backdrop-blur-md transition-opacity duration-300">
+        <div class="relative w-full max-w-6xl flex flex-col items-center justify-center text-center">
+
+            <!-- Lencana Hadiah Aktif (jika dipilih) -->
+            <div id="winner-modal-prize-badge" class="hidden items-center gap-2 px-5 py-2 mb-4 sm:mb-6 rounded-full bg-neonGold/20 border border-neonGold/60 backdrop-blur-md shadow-[0_0_25px_rgba(255,209,102,0.35)]">
+                <span class="text-base sm:text-lg">🎁</span>
+                <span id="winner-modal-prize-text" class="text-xs sm:text-base font-black tracking-wide text-neonGold">Nama Hadiah</span>
+            </div>
+
+            <!-- TAMPILAN 1: GELEMBUNG PEMENANG TUNGGAL BESAR TANPA FRAME -->
+            <div id="single-winner-view" class="my-2 sm:my-4 flex items-center justify-center w-full px-3">
+                <div class="winner-bubble-float-wrap max-w-full">
+                    <div class="winner-bubble-pill inline-flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-5 px-8 sm:px-14 py-6 sm:py-9 rounded-3xl sm:rounded-full border-2 border-neonGold max-w-full">
+                        <span class="w-4 h-4 rounded-full bg-neonGold shadow-[0_0_20px_#FFD166] animate-pulse shrink-0"></span>
+                        <h2 id="winner-modal-name" class="text-3xl sm:text-5xl md:text-6xl font-black text-white tracking-tight leading-tight drop-shadow-[0_4px_20px_rgba(255,209,102,0.5)] break-words text-center">
+                            Nama Pemenang
+                        </h2>
+                        <span id="winner-modal-meta" class="hidden px-4 py-1.5 rounded-full bg-neonCyan/15 border border-neonCyan/40 text-sm sm:text-xl font-extrabold text-neonCyan shrink-0">
+                            Divisi / ID
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAMPILAN 2: DERETAN GELEMBUNG MULTI-PEMENANG TERTATA RAPI (AUTO-FIT) -->
+            <div id="multi-winner-view" class="hidden my-2 w-full flex items-center justify-center">
+                <div id="multi-winner-grid" class="flex flex-wrap items-center justify-center w-full max-w-[95vw] mx-auto px-3 py-3">
+                    <!-- Diisi secara dinamis dengan kalkulasi Auto-Fit -->
+                </div>
+            </div>
+
+            <!-- Tombol Keputusan Operator Mengambang di Bawah -->
+            <div class="mt-5 sm:mt-8 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3.5 z-10">
+                <button id="btn-confirm-remove" onclick="confirmWinners(true)" class="px-6 py-3 sm:py-3.5 rounded-full bg-neonGold text-obsidian font-extrabold text-xs sm:text-base hover:brightness-110 transition shadow-[0_0_25px_rgba(255,209,102,0.45)] flex items-center justify-center gap-2 cursor-pointer">
+                    <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path>
+                    </svg>
+                    <span id="btn-confirm-remove-text">Simpan &amp; Hapus Pemenang</span>
+                </button>
+                
+                <button id="btn-confirm-keep" onclick="confirmWinners(false)" class="px-5 py-3 sm:py-3.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 backdrop-blur-md text-white font-bold text-xs sm:text-base transition cursor-pointer">Simpan &amp; Biarkan</button>
+
+                <button id="btn-auto-done" onclick="closeAutoRemovedModal()" class="hidden px-7 py-3 sm:py-3.5 rounded-full bg-neonGold text-obsidian font-extrabold text-xs sm:text-base hover:brightness-110 transition shadow-[0_0_25px_rgba(255,209,102,0.45)] items-center justify-center gap-2 cursor-pointer">
+                    <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path>
+                    </svg>
+                    <span>Selesai &amp; Lanjut Undian</span>
+                </button>
+
+                <button id="btn-modal-redraw" onclick="redrawFromModal()" class="px-5 py-3 sm:py-3.5 rounded-full bg-neonMagenta/25 hover:bg-neonMagenta/35 border border-neonMagenta/60 backdrop-blur-md text-neonMagenta font-bold text-xs sm:text-base transition cursor-pointer">
+                    Acak Ulang
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- DRAWER PANEL OPERATOR (Slide-Over Kanan) -->
+    <div id="operator-drawer-backdrop" onclick="closeDrawer()" class="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs transition-opacity hidden"></div>
+    
+    <aside id="operator-drawer" class="fixed top-0 right-0 bottom-0 z-50 w-full max-w-md bg-[#0C0C12]/95 border-l border-white/15 backdrop-blur-2xl shadow-2xl transform transition-transform duration-300 ease-out flex flex-col translate-x-full">
+        
+        <!-- Header Drawer -->
+        <div class="px-6 py-5 border-b border-white/10 flex items-center justify-between">
+            <div>
+                <h3 class="text-lg font-extrabold text-white tracking-tight">Panel Kontrol Operator</h3>
+                <p class="text-xs text-slate-400">Kelola peserta, riwayat pemenang &amp; tampilan panggung</p>
+            </div>
+            <button onclick="closeDrawer()" class="p-2 rounded-xl bg-white/5 hover:bg-white/15 text-slate-300 transition cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+                </svg>
+            </button>
+        </div>
+
+        <!-- Navigasi Tab Drawer -->
+        <div class="px-6 pt-3 border-b border-white/10 flex gap-3 overflow-x-auto">
+            <button id="tab-btn-participants" onclick="switchTab('participants')" class="tab-btn pb-3 px-1.5 text-xs sm:text-sm font-bold border-b-2 border-neonCyan text-neonCyan transition cursor-pointer whitespace-nowrap">
+                Peserta (<span id="tab-count-participants">40</span>)
+            </button>
+            <button id="tab-btn-prizes" onclick="switchTab('prizes')" class="tab-btn pb-3 px-1.5 text-xs sm:text-sm font-bold border-b-2 border-transparent text-slate-400 hover:text-white transition cursor-pointer whitespace-nowrap">
+                Hadiah (<span id="tab-count-prizes">0</span>)
+            </button>
+            <button id="tab-btn-winners" onclick="switchTab('winners')" class="tab-btn pb-3 px-1.5 text-xs sm:text-sm font-bold border-b-2 border-transparent text-slate-400 hover:text-white transition cursor-pointer whitespace-nowrap">
+                Pemenang (<span id="tab-count-winners">50</span>)
+            </button>
+            <button id="tab-btn-settings" onclick="switchTab('settings')" class="tab-btn pb-3 px-1.5 text-xs sm:text-sm font-bold border-b-2 border-transparent text-slate-400 hover:text-white transition cursor-pointer whitespace-nowrap">
+                Pengaturan
+            </button>
+        </div>
+
+        <!-- Konten Drawer (Scrollable) -->
+        <div class="flex-1 overflow-y-auto p-6 space-y-6">
+            
+            <!-- TAB 1: PESERTA -->
+            <div id="tab-content-participants" class="space-y-5">
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <label class="text-xs font-bold uppercase tracking-wider text-slate-300">Input / Tempel Daftar Nama</label>
+                        <label for="csv-upload" class="text-xs font-bold text-neonCyan hover:underline cursor-pointer flex items-center gap-1">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
+                            </svg>
+                            Impor CSV / TXT
+                        </label>
+                        <input id="csv-upload" type="file" accept=".csv,.txt" class="hidden" onchange="handleFileUpload(event)">
+                    </div>
+                    <p class="text-[11px] text-slate-400 mb-2">
+                        Satu peserta per baris. Format opsional: <code class="text-neonCyan">Nama - Divisi/No.Undian</code>
+                    </p>
+                    <textarea id="bulk-input" rows="7" placeholder="Contoh:
+Budi Santoso - IT Support
+Siti Aminah - Keuangan
+Andi Wijaya - #042" class="w-full rounded-2xl bg-black/50 border border-white/15 focus:border-neonCyan focus:outline-none p-3.5 text-sm text-white placeholder-slate-600 font-mono leading-relaxed"></textarea>
+                    
+                    <div class="grid grid-cols-2 gap-2.5 mt-3">
+                        <button onclick="addBulkParticipants(false)" class="py-2.5 px-4 rounded-xl bg-neonCyan text-obsidian font-extrabold text-xs sm:text-sm hover:brightness-110 transition cursor-pointer">
+                            + Tambah ke Arena
+                        </button>
+                        <button onclick="addBulkParticipants(true)" class="py-2.5 px-4 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs sm:text-sm border border-white/15 transition cursor-pointer">
+                            Ganti Semua Daftar
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tombol Aksi Cepat Peserta & Simulasi Ribuan -->
+                <div class="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap gap-1.5">
+                        <button onclick="loadSampleData()" class="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-semibold text-slate-300 border border-white/10 transition cursor-pointer">
+                            + 30 Contoh
+                        </button>
+                        <button onclick="loadThousandSampleData(1500)" class="px-3 py-2 rounded-xl bg-neonViolet/15 hover:bg-neonViolet/25 text-xs font-bold text-neonCyan border border-neonCyan/40 transition cursor-pointer">
+                            ⚡ Tes 1.500 Peserta
+                        </button>
+                    </div>
+                    <button onclick="clearAllParticipants()" class="px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-xs font-bold text-rose-400 border border-rose-500/30 transition cursor-pointer">
+                        Kosongkan
+                    </button>
+                </div>
+
+                <!-- Pencarian & Daftar Peserta Aktif -->
+                <div class="pt-1 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-300">
+                            Daftar Peserta di Arena (<span id="drawer-filtered-count" class="text-neonCyan font-mono">0</span>)
+                        </span>
+                        <button onclick="copyAllParticipantsToClipboard()" title="Salin seluruh daftar peserta di arena" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-neonCyan transition cursor-pointer">
+                            Salin Semua
+                        </button>
+                    </div>
+                    <input id="search-participant" type="text" oninput="renderParticipantListInDrawer()" placeholder="Cari nama atau divisi peserta..." class="w-full px-3.5 py-2 rounded-xl bg-black/50 border border-white/15 focus:border-neonCyan focus:outline-none text-xs text-white placeholder-slate-500">
+                    <div id="drawer-participant-list" class="max-h-80 overflow-y-auto space-y-1.5 pr-1"></div>
+                </div>
+            </div>
+
+            <!-- TAB 2: DAFTAR HADIAH -->
+            <div id="tab-content-prizes" class="hidden space-y-5">
+                <!-- Form Tambah 1 Hadiah + Gambar -->
+                <div class="p-4 rounded-2xl bg-white/[0.04] border border-neonGold/30 space-y-3">
+                    <div class="text-xs font-bold uppercase tracking-wider text-neonGold">Tambah Hadiah dengan Gambar</div>
+                    <input id="single-prize-name" type="text" placeholder="Nama Hadiah (misal: Motor Listrik)" class="w-full px-3.5 py-2 rounded-xl bg-black/50 border border-white/15 focus:border-neonGold focus:outline-none text-xs text-white placeholder-slate-500">
+                    <input id="single-prize-meta" type="text" placeholder="Keterangan/Jumlah (opsional, misal: 1 Unit)" class="w-full px-3.5 py-2 rounded-xl bg-black/50 border border-white/15 focus:border-neonGold focus:outline-none text-xs text-white placeholder-slate-500">
+                    
+                    <div class="space-y-2">
+                        <div class="flex items-center gap-2">
+                            <input id="single-prize-image-url" type="text" oninput="previewSinglePrizeImage(this.value)" placeholder="Tempel URL gambar hadiah..." class="flex-1 px-3 py-2 rounded-xl bg-black/50 border border-white/15 focus:border-neonGold focus:outline-none text-xs text-white placeholder-slate-500">
+                            <label for="single-prize-file" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-neonCyan border border-white/15 cursor-pointer shrink-0">
+                                Pilih File
+                            </label>
+                            <input id="single-prize-file" type="file" accept="image/*" class="hidden" onchange="handleSinglePrizeImageUpload(event)">
+                        </div>
+                        <div id="single-prize-preview-box" class="hidden items-center justify-between p-2 rounded-xl bg-black/40 border border-white/10">
+                            <div class="flex items-center gap-2.5">
+                                <img id="single-prize-preview-img" src="" alt="Preview" class="h-10 w-10 object-contain rounded-lg bg-white/5">
+                                <span class="text-[11px] text-slate-300">Pratinjau gambar siap</span>
+                            </div>
+                            <button type="button" onclick="clearSinglePrizePreview()" class="text-[11px] text-rose-400 hover:underline px-2 cursor-pointer">Hapus</button>
+                        </div>
+                    </div>
+
+                    <button onclick="addSinglePrizeWithImage()" class="w-full py-2.5 px-4 rounded-xl bg-neonGold text-obsidian font-extrabold text-xs sm:text-sm hover:brightness-110 transition cursor-pointer">
+                        + Simpan &amp; Jadikan Hadiah Aktif
+                    </button>
+                </div>
+
+                <!-- Input Massal Teks -->
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">Atau Tambah Banyak Sekaligus (Teks)</label>
+                    <p class="text-[11px] text-slate-400 mb-2">
+                        1 hadiah per baris. Format opsional: <code class="text-neonGold">Nama Hadiah - Keterangan | URL_Gambar</code>
+                    </p>
+                    <textarea id="prize-bulk-input" rows="4" placeholder="Contoh:
+Grand Prize: Sepeda Motor Listrik - 1 Unit
+Doorprize Utama: Smart TV 50 Inch - 2 Unit" class="w-full rounded-2xl bg-black/50 border border-white/15 focus:border-neonGold focus:outline-none p-3.5 text-sm text-white placeholder-slate-600 font-mono leading-relaxed"></textarea>
+                    
+                    <div class="grid grid-cols-2 gap-2.5 mt-3">
+                        <button onclick="addBulkPrizes(false)" class="py-2.5 px-4 rounded-xl bg-neonGold/20 hover:bg-neonGold/30 border border-neonGold/50 text-neonGold font-extrabold text-xs sm:text-sm transition cursor-pointer">
+                            + Tambah Massal
+                        </button>
+                        <button onclick="addBulkPrizes(true)" class="py-2.5 px-4 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs sm:text-sm border border-white/15 transition cursor-pointer">
+                            Ganti Semua
+                        </button>
+                    </div>
+                </div>
+
+                <div class="pt-3 border-t border-white/10 flex items-center justify-between gap-2">
+                    <button onclick="loadSamplePrizes()" class="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-semibold text-slate-300 border border-white/10 transition cursor-pointer">
+                        + Muat Contoh Hadiah
+                    </button>
+                    <button onclick="clearAllPrizes()" class="px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-xs font-bold text-rose-400 border border-rose-500/30 transition cursor-pointer">
+                        Hapus Semua
+                    </button>
+                </div>
+
+                <div class="pt-1">
+                    <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Daftar Hadiah Tersedia (Klik untuk Aktifkan)</div>
+                    <div id="drawer-prize-list" class="max-h-64 overflow-y-auto space-y-2 pr-1"></div>
+                </div>
+            </div>
+
+            <!-- TAB 3: RIWAYAT PEMENANG -->
+            <div id="tab-content-winners" class="hidden space-y-4">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Log Pemenang Undian</span>
+                    <div class="flex items-center gap-2">
+                        <button onclick="exportWinnersCSV()" class="px-3 py-1.5 rounded-lg bg-neonCyan/15 hover:bg-neonCyan/25 border border-neonCyan/40 text-neonCyan text-xs font-bold transition cursor-pointer">
+                            Ekspor CSV
+                        </button>
+                        <button onclick="clearWinnerHistory()" class="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-400 text-xs font-bold transition cursor-pointer">
+                            Hapus Log
+                        </button>
+                    </div>
+                </div>
+
+                <div id="winner-history-list" class="space-y-2.5">
+                <div class="p-3.5 rounded-2xl bg-neonGold/10 border border-neonGold/30 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded-full bg-neonGold text-obsidian font-black text-[10px]">#30</span>
+                            <span class="px-2 py-0.5 rounded-full bg-white/10 text-neonCyan font-bold text-[10px]">Putaran #4</span>
+                            <span class="text-[11px] font-mono text-slate-400">01.04.23</span>
+                        </div>
+                        <div class="text-sm font-extrabold text-white mt-1">Dimas Anggara</div>
+                        <div class="text-xs text-neonCyan">Pemasaran</div>
+                    </div>
+                    <button onclick="restoreWinnerToPool('w_1796234663443_4')" title="Kembalikan ke undian" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-slate-200 transition cursor-pointer shrink-0">
+                        Pulihkan
+                    </button>
+                </div>
+            
+                <div class="p-3.5 rounded-2xl bg-neonGold/10 border border-neonGold/30 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded-full bg-neonGold text-obsidian font-black text-[10px]">#29</span>
+                            <span class="px-2 py-0.5 rounded-full bg-white/10 text-neonCyan font-bold text-[10px]">Putaran #4</span>
+                            <span class="text-[11px] font-mono text-slate-400">01.04.23</span>
+                        </div>
+                        <div class="text-sm font-extrabold text-white mt-1">Bagus Setiawan</div>
+                        <div class="text-xs text-neonCyan">Keamanan</div>
+                    </div>
+                    <button onclick="restoreWinnerToPool('w_1796234663443_3')" title="Kembalikan ke undian" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-slate-200 transition cursor-pointer shrink-0">
+                        Pulihkan
+                    </button>
+                </div>
+            
+                <div class="p-3.5 rounded-2xl bg-neonGold/10 border border-neonGold/30 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded-full bg-neonGold text-obsidian font-black text-[10px]">#28</span>
+                            <span class="px-2 py-0.5 rounded-full bg-white/10 text-neonCyan font-bold text-[10px]">Putaran #4</span>
+                            <span class="text-[11px] font-mono text-slate-400">01.04.23</span>
+                        </div>
+                        <div class="text-sm font-extrabold text-white mt-1">Anisa Fitriani</div>
+                        <div class="text-xs text-neonCyan">Riset &amp; Inovasi</div>
+                    </div>
+                    <button onclick="restoreWinnerToPool('w_1796234663443_2')" title="Kembalikan ke undian" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-slate-200 transition cursor-pointer shrink-0">
+                        Pulihkan
+                    </button>
+                </div>
+            
+                <div class="p-3.5 rounded-2xl bg-neonGold/10 border border-neonGold/30 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded-full bg-neonGold text-obsidian font-black text-[10px]">#27</span>
+                            <span class="px-2 py-0.5 rounded-full bg-white/10 text-neonCyan font-bold text-[10px]">Putaran #4</span>
+                            <span class="text-[11px] font-mono text-slate-400">01.04.23</span>
+                        </div>
+                        <div class="text-sm font-extrabold text-white mt-1">Hendra Wijaya</div>
+                        <div class="text-xs text-neonCyan">Produksi</div>
+                    </div>
+                    <button onclick="restoreWinnerToPool('w_1796234663443_1')" title="Kembalikan ke undian" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-slate-200 transition cursor-pointer shrink-0">
+                        Pulihkan
+                    </button>
+                </div>
+            
+                <div class="p-3.5 rounded-2xl bg-neonGold/10 border border-neonGold/30 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded-full bg-neonGold text-obsidian font-black text-[10px]">#26</span>
+                            <span class="px-2 py-0.5 rounded-full bg-white/10 text-neonCyan font-bold text-[10px]">Putaran #4</span>
+                            <span class="text-[11px] font-mono text-slate-400">01.04.23</span>
+                        </div>
+                        <div class="text-sm font-extrabold text-white mt-1">Maya Sari</div>
+                        <div class="text-xs text-neonCyan">Akuntansi</div>
+                    </div>
+                    <button onclick="restoreWinnerToPool('w_1796234663443_0')" title="Kembalikan ke undian" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-slate-200 transition cursor-pointer shrink-0">
+                        Pulihkan
+                    </button>
+                </div>
+            
+                <div class="p-3.5 rounded-2xl bg-neonGold/10 border border-neonGold/30 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded-full bg-neonGold text-obsidian font-black text-[10px]">#25</span>
+                            <span class="px-2 py-0.5 rounded-full bg-white/10 text-neonCyan font-bold text-[10px]">Putaran #3</span>
+                            <span class="text-[11px] font-mono text-slate-400">01.03.24</span>
+                        </div>
+                        <div class="text-sm font-extrabold text-white mt-1">Olivia Tan</div>
+                        <div class="text-xs text-neonCyan">Bisnis Internasional</div>
+                    </div>
+                    <button onclick="restoreWinnerToPool('w_1796234604928_11')" title="Kembalikan ke undian" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-slate-200 transition cursor-pointer shrink-0">
+                        Pulihkan
+                    </button>
+                </div>
+            
+                <div class="p-3.5 rounded-2xl bg-neonGold/10 border border-neonGold/30 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded-full bg-neonGold text-obsidian font-black text-[10px]">#24</span>
+                            <span class="px-2 py-0.5 rounded-full bg-white/10 text-neonCyan font-bold text-[10px]">Putaran #3</span>
+                            <span class="text-[11px] font-mono text-slate-400">01.03.24</span>
+                        </div>
+                        <div class="text-sm font-extrabold text-white mt-1">Putri Maharani</div>
+                        <div class="text-xs text-neonCyan">Legal</div>
+                    </div>
+                    <button onclick="restoreWinnerToPool('w_1796234604928_10')" title="Kembalikan ke undian" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-slate-200 transition cursor-pointer shrink-0">
+                        Pulihkan
+                    </button>
+                </div>
+            
+                <div class="p-3.5 rounded-2xl bg-neonGold/10 border border-neonGold/30 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded-full bg-neonGold text-obsidian font-black text-[10px]">#23</span>
+                            <span class="px-2 py-0.5 rounded-full bg-white/10 text-neonCyan font-bold text-[10px]">Putaran #3</span>
+                            <span class="text-[11px] font-mono text-slate-400">01.03.24</span>
+                        </div>
+                        <div class="text-sm font-extrabold text-white mt-1">Tari Wulandari</div>
+                        <div class="text-xs text-neonCyan">Sekretariat</div>
+                    </div>
+                    <button onclick="restoreWinnerToPool('w_1796234604928_9')" title="Kembalikan ke undian" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-slate-200 transition cursor-pointer shrink-0">
+                        Pulihkan
+                    </button>
+                </div>
+            
+                <div class="p-3.5 rounded-2xl bg-neonGold/10 border border-neonGold/30 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded-full bg-neonGold text-obsidian font-black text-[10px]">#22</span>
+                            <span class="px-2 py-0.5 rounded-full bg-white/10 text-neonCyan font-bold text-[10px]">Putaran #3</span>
+                            <span class="text-[11px] font-mono text-slate-400">01.03.24</span>
+                        </div>
+                        <div class="text-sm font-extrabold text-white mt-1">Yoga Permana</div>
+                        <div class="text-xs text-neonCyan">Sales B2B</div>
+                    </div>
+                    <button onclick="restoreWinnerToPool('w_1796234604928_8')" title="Kembalikan ke undian" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-slate-200 transition cursor-pointer shrink-0">
+                        Pulihkan
+                    </button>
+                </div>
+            
+                <div class="p-3.5 rounded-2xl bg-neonGold/10 border border-neonGold/30 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded-full bg-neonGold text-obsidian font-black text-[10px]">#21</span>
+                            <span class="px-2 py-0.5 rounded-full bg-white/10 text-neonCyan font-bold text-[10px]">Putaran #3</span>
+                            <span class="text-[11px] font-mono text-slate-400">01.03.24</span>
+                        </div>
+                        <div class="text-sm font-extrabold text-white mt-1">Intan Permata</div>
+                        <div class="text-xs text-neonCyan">Public Relations</div>
+                    </div>
+                    <button onclick="restoreWinnerToPool('w_1796234604928_7')" title="Kembalikan ke undian" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-slate-200 transition cursor-pointer shrink-0">
+                        Pulihkan
+                    </button>
+                </div>
+            
+                <div class="p-3.5 rounded-2xl bg-neonGold/10 border border-neonGold/30 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded-full bg-neonGold text-obsidian font-black text-[10px]">#20</span>
+                            <span class="px-2 py-0.5 rounded-full bg-white/10 text-neonCyan font-bold text-[10px]">Putaran #3</span>
+                            <span class="text-[11px] font-mono text-slate-400">01.03.24</span>
+                        </div>
+                        <div class="text-sm font-extrabold text-white mt-1">Fitri Handayani</div>
+                        <div class="text-xs text-neonCyan">Audit Internal</div>
+                    </div>
+                    <button onclick="restoreWinnerToPool('w_1796234604928_6')" title="Kembalikan ke undian" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-slate-200 transition cursor-pointer shrink-0">
+                        Pulihkan
+                    </button>
+                </div>
+            
+                <div class="p-3.5 rounded-2xl bg-neonGold/10 border border-neonGold/30 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded-full bg-neonGold text-obsidian font-black text-[10px]">#19</span>
+                            <span class="px-2 py-0.5 rounded-full bg-white/10 text-neonCyan font-bold text-[10px]">Putaran #3</span>
+                            <span class="text-[11px] font-mono text-slate-400">01.03.24</span>
+                        </div>
+                        <div class="text-sm font-extrabold text-white mt-1">Ratna Kumala</div>
+                        <div class="text-xs text-neonCyan">Administrasi</div>
+                    </div>
+                    <button onclick="restoreWinnerToPool('w_1796234604928_5')" title="Kembalikan ke undian" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-slate-200 transition cursor-pointer shrink-0">
+                        Pulihkan
+                    </button>
+                </div>
+            
+                <div class="p-3.5 rounded-2xl bg-neonGold/10 border border-neonGold/30 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded-full bg-neonGold text-obsidian font-black text-[10px]">#18</span>
+                            <span class="px-2 py-0.5 rounded-full bg-white/10 text-neonCyan font-bold text-[10px]">Putaran #3</span>
+                            <span class="text-[11px] font-mono text-slate-400">01.03.24</span>
+                        </div>
+                        <div class="text-sm font-extrabold text-white mt-1">Reza Pahlevi</div>
+                        <div class="text-xs text-neonCyan">Quality Assurance</div>
+                    </div>
+                    <button onclick="restoreWinnerToPool('w_1796234604928_4')" title="Kembalikan ke undian" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-slate-200 transition cursor-pointer shrink-0">
+                        Pulihkan
+                    </button>
+                </div>
+            
+                <div class="p-3.5 rounded-2xl bg-neonGold/10 border border-neonGold/30 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded-full bg-neonGold text-obsidian font-black text-[10px]">#17</span>
+                            <span class="px-2 py-0.5 rounded-full bg-white/10 text-neonCyan font-bold text-[10px]">Putaran #3</span>
+                            <span class="text-[11px] font-mono text-slate-400">01.03.24</span>
+                        </div>
+                        <div class="text-sm font-extrabold text-white mt-1">Rizky Pratama</div>
+                        <div class="text-xs text-neonCyan">Divisi IT</div>
+                    </div>
+                    <button onclick="restoreWinnerToPool('w_1796234604928_3')" title="Kembalikan ke undian" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-slate-200 transition cursor-pointer shrink-0">
+                        Pulihkan
+                    </button>
+                </div>
+            
+                <div class="p-3.5 rounded-2xl bg-neonGold/10 border border-neonGold/30 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded-full bg-neonGold text-obsidian font-black text-[10px]">#16</span>
+                            <span class="px-2 py-0.5 rounded-full bg-white/10 text-neonCyan font-bold text-[10px]">Putaran #3</span>
+                            <span class="text-[11px] font-mono text-slate-400">01.03.24</span>
+                        </div>
+                        <div class="text-sm font-extrabold text-white mt-1">Bagus Setiawan</div>
+                        <div class="text-xs text-neonCyan">Keamanan</div>
+                    </div>
+                    <button onclick="restoreWinnerToPool('w_1796234604928_2')" title="Kembalikan ke undian" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-slate-200 transition cursor-pointer shrink-0">
+                        Pulihkan
+                    </button>
+                </div>
+            
+                <div class="p-3.5 rounded-2xl bg-neonGold/10 border border-neonGold/30 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded-full bg-neonGold text-obsidian font-black text-[10px]">#15</span>
+                            <span class="px-2 py-0.5 rounded-full bg-white/10 text-neonCyan font-bold text-[10px]">Putaran #3</span>
+                            <span class="text-[11px] font-mono text-slate-400">01.03.24</span>
+                        </div>
+                        <div class="text-sm font-extrabold text-white mt-1">Maya Sari</div>
+                        <div class="text-xs text-neonCyan">Akuntansi</div>
+                    </div>
+                    <button onclick="restoreWinnerToPool('w_1796234604928_1')" title="Kembalikan ke undian" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-slate-200 transition cursor-pointer shrink-0">
+                        Pulihkan
+                    </button>
+                </div>
+            
+                <div class="p-3.5 rounded-2xl bg-neonGold/10 border border-neonGold/30 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded-full bg-neonGold text-obsidian font-black text-[10px]">#14</span>
+                            <span class="px-2 py-0.5 rounded-full bg-white/10 text-neonCyan font-bold text-[10px]">Putaran #3</span>
+                            <span class="text-[11px] font-mono text-slate-400">01.03.24</span>
+                        </div>
+                        <div class="text-sm font-extrabold text-white mt-1">Kartika Sari</div>
+                        <div class="text-xs text-neonCyan">Kemitraan</div>
+                    </div>
+                    <button onclick="restoreWinnerToPool('w_1796234604928_0')" title="Kembalikan ke undian" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-slate-200 transition cursor-pointer shrink-0">
+                        Pulihkan
+                    </button>
+                </div>
+            
+                <div class="p-3.5 rounded-2xl bg-neonGold/10 border border-neonGold/30 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded-full bg-neonGold text-obsidian font-black text-[10px]">#13</span>
+                            <span class="px-2 py-0.5 rounded-full bg-white/10 text-neonCyan font-bold text-[10px]">Putaran #2</span>
+                            <span class="text-[11px] font-mono text-slate-400">01.03.08</span>
+                        </div>
+                        <div class="text-sm font-extrabold text-white mt-1">Budi Santoso</div>
+                        <div class="text-xs text-neonCyan">Operasional</div>
+                    </div>
+                    <button onclick="restoreWinnerToPool('w_1796234588552_11')" title="Kembalikan ke undian" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-slate-200 transition cursor-pointer shrink-0">
+                        Pulihkan
+                    </button>
+                </div>
+            
+                <div class="p-3.5 rounded-2xl bg-neonGold/10 border border-neonGold/30 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded-full bg-neonGold text-obsidian font-black text-[10px]">#12</span>
+                            <span class="px-2 py-0.5 rounded-full bg-white/10 text-neonCyan font-bold text-[10px]">Putaran #2</span>
+                            <span class="text-[11px] font-mono text-slate-400">01.03.08</span>
+                        </div>
+                        <div class="text-sm font-extrabold text-white mt-1">Siti Rahmawati</div>
+                        <div class="text-xs text-neonCyan">HRD</div>
+                    </div>
+                    <button onclick="restoreWinnerToPool('w_1796234588552_10')" title="Kembalikan ke undian" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-slate-200 transition cursor-pointer shrink-0">
+                        Pulihkan
+                    </button>
+                </div>
+            
+                <div class="p-3.5 rounded-2xl bg-neonGold/10 border border-neonGold/30 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded-full bg-neonGold text-obsidian font-black text-[10px]">#11</span>
+                            <span class="px-2 py-0.5 rounded-full bg-white/10 text-neonCyan font-bold text-[10px]">Putaran #2</span>
+                            <span class="text-[11px] font-mono text-slate-400">01.03.08</span>
+                        </div>
+                        <div class="text-sm font-extrabold text-white mt-1">Mega Utami</div>
+                        <div class="text-xs text-neonCyan">Rekrutmen</div>
+                    </div>
+                    <button onclick="restoreWinnerToPool('w_1796234588552_9')" title="Kembalikan ke undian" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-slate-200 transition cursor-pointer shrink-0">
+                        Pulihkan
+                    </button>
+                </div>
+            
+                <div class="p-3.5 rounded-2xl bg-neonGold/10 border border-neonGold/30 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded-full bg-neonGold text-obsidian font-black text-[10px]">#10</span>
+                            <span class="px-2 py-0.5 rounded-full bg-white/10 text-neonCyan font-bold text-[10px]">Putaran #2</span>
+                            <span class="text-[11px] font-mono text-slate-400">01.03.08</span>
+                        </div>
+                        <div class="text-sm font-extrabold text-white mt-1">Dedi Kurniawan</div>
+                        <div class="text-xs text-neonCyan">Gudang</div>
+                    </div>
+                    <button onclick="restoreWinnerToPool('w_1796234588552_8')" title="Kembalikan ke undian" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-slate-200 transition cursor-pointer shrink-0">
+                        Pulihkan
+                    </button>
+                </div>
+            
+                <div class="p-3.5 rounded-2xl bg-neonGold/10 border border-neonGold/30 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded-full bg-neonGold text-obsidian font-black text-[10px]">#9</span>
+                            <span class="px-2 py-0.5 rounded-full bg-white/10 text-neonCyan font-bold text-[10px]">Putaran #2</span>
+                            <span class="text-[11px] font-mono text-slate-400">01.03.08</span>
+                        </div>
+                        <div class="text-sm font-extrabold text-white mt-1">Anisa Fitriani</div>
+                        <div class="text-xs text-neonCyan">Riset &amp; Inovasi</div>
+                    </div>
+                    <button onclick="restoreWinnerToPool('w_1796234588552_7')" title="Kembalikan ke undian" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-slate-200 transition cursor-pointer shrink-0">
+                        Pulihkan
+                    </button>
+                </div>
+            
+                <div class="p-3.5 rounded-2xl bg-neonGold/10 border border-neonGold/30 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded-full bg-neonGold text-obsidian font-black text-[10px]">#8</span>
+                            <span class="px-2 py-0.5 rounded-full bg-white/10 text-neonCyan font-bold text-[10px]">Putaran #2</span>
+                            <span class="text-[11px] font-mono text-slate-400">01.03.08</span>
+                        </div>
+                        <div class="text-sm font-extrabold text-white mt-1">Ilham Ramadhan</div>
+                        <div class="text-xs text-neonCyan">Mobile Dev</div>
+                    </div>
+                    <button onclick="restoreWinnerToPool('w_1796234588552_6')" title="Kembalikan ke undian" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-slate-200 transition cursor-pointer shrink-0">
+                        Pulihkan
+                    </button>
+                </div>
+            
+                <div class="p-3.5 rounded-2xl bg-neonGold/10 border border-neonGold/30 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded-full bg-neonGold text-obsidian font-black text-[10px]">#7</span>
+                            <span class="px-2 py-0.5 rounded-full bg-white/10 text-neonCyan font-bold text-[10px]">Putaran #2</span>
+                            <span class="text-[11px] font-mono text-slate-400">01.03.08</span>
+                        </div>
+                        <div class="text-sm font-extrabold text-white mt-1">Fajar Nugroho</div>
+                        <div class="text-xs text-neonCyan">Logistik</div>
+                    </div>
+                    <button onclick="restoreWinnerToPool('w_1796234588552_5')" title="Kembalikan ke undian" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-slate-200 transition cursor-pointer shrink-0">
+                        Pulihkan
+                    </button>
+                </div>
+            
+                <div class="p-3.5 rounded-2xl bg-neonGold/10 border border-neonGold/30 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded-full bg-neonGold text-obsidian font-black text-[10px]">#6</span>
+                            <span class="px-2 py-0.5 rounded-full bg-white/10 text-neonCyan font-bold text-[10px]">Putaran #2</span>
+                            <span class="text-[11px] font-mono text-slate-400">01.03.08</span>
+                        </div>
+                        <div class="text-sm font-extrabold text-white mt-1">Arif Hidayat</div>
+                        <div class="text-xs text-neonCyan">Engineering</div>
+                    </div>
+                    <button onclick="restoreWinnerToPool('w_1796234588552_4')" title="Kembalikan ke undian" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-slate-200 transition cursor-pointer shrink-0">
+                        Pulihkan
+                    </button>
+                </div>
+            
+                <div class="p-3.5 rounded-2xl bg-neonGold/10 border border-neonGold/30 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded-full bg-neonGold text-obsidian font-black text-[10px]">#5</span>
+                            <span class="px-2 py-0.5 rounded-full bg-white/10 text-neonCyan font-bold text-[10px]">Putaran #2</span>
+                            <span class="text-[11px] font-mono text-slate-400">01.03.08</span>
+                        </div>
+                        <div class="text-sm font-extrabold text-white mt-1">Naufal Azhar</div>
+                        <div class="text-xs text-neonCyan">UI/UX Design</div>
+                    </div>
+                    <button onclick="restoreWinnerToPool('w_1796234588552_3')" title="Kembalikan ke undian" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-slate-200 transition cursor-pointer shrink-0">
+                        Pulihkan
+                    </button>
+                </div>
+            
+                <div class="p-3.5 rounded-2xl bg-neonGold/10 border border-neonGold/30 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded-full bg-neonGold text-obsidian font-black text-[10px]">#4</span>
+                            <span class="px-2 py-0.5 rounded-full bg-white/10 text-neonCyan font-bold text-[10px]">Putaran #2</span>
+                            <span class="text-[11px] font-mono text-slate-400">01.03.08</span>
+                        </div>
+                        <div class="text-sm font-extrabold text-white mt-1">Dimas Anggara</div>
+                        <div class="text-xs text-neonCyan">Pemasaran</div>
+                    </div>
+                    <button onclick="restoreWinnerToPool('w_1796234588552_2')" title="Kembalikan ke undian" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-slate-200 transition cursor-pointer shrink-0">
+                        Pulihkan
+                    </button>
+                </div>
+            
+                <div class="p-3.5 rounded-2xl bg-neonGold/10 border border-neonGold/30 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded-full bg-neonGold text-obsidian font-black text-[10px]">#3</span>
+                            <span class="px-2 py-0.5 rounded-full bg-white/10 text-neonCyan font-bold text-[10px]">Putaran #2</span>
+                            <span class="text-[11px] font-mono text-slate-400">01.03.08</span>
+                        </div>
+                        <div class="text-sm font-extrabold text-white mt-1">Citra Kirana</div>
+                        <div class="text-xs text-neonCyan">Event &amp; Aktivasi</div>
+                    </div>
+                    <button onclick="restoreWinnerToPool('w_1796234588552_1')" title="Kembalikan ke undian" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-slate-200 transition cursor-pointer shrink-0">
+                        Pulihkan
+                    </button>
+                </div>
+            
+                <div class="p-3.5 rounded-2xl bg-neonGold/10 border border-neonGold/30 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded-full bg-neonGold text-obsidian font-black text-[10px]">#2</span>
+                            <span class="px-2 py-0.5 rounded-full bg-white/10 text-neonCyan font-bold text-[10px]">Putaran #2</span>
+                            <span class="text-[11px] font-mono text-slate-400">01.03.08</span>
+                        </div>
+                        <div class="text-sm font-extrabold text-white mt-1">Eko Prasetyo</div>
+                        <div class="text-xs text-neonCyan">Pengadaan</div>
+                    </div>
+                    <button onclick="restoreWinnerToPool('w_1796234588552_0')" title="Kembalikan ke undian" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-slate-200 transition cursor-pointer shrink-0">
+                        Pulihkan
+                    </button>
+                </div>
+            
+                <div class="p-3.5 rounded-2xl bg-neonGold/10 border border-neonGold/30 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded-full bg-neonGold text-obsidian font-black text-[10px]">#1</span>
+                            <span class="px-2 py-0.5 rounded-full bg-white/10 text-neonCyan font-bold text-[10px]">Putaran #1</span>
+                            <span class="text-[11px] font-mono text-slate-400">01.02.47</span>
+                        </div>
+                        <div class="text-sm font-extrabold text-white mt-1">Galih Saputra</div>
+                        <div class="text-xs text-neonCyan">Data Analyst</div>
+                    </div>
+                    <button onclick="restoreWinnerToPool('w_1796234567751_0')" title="Kembalikan ke undian" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-slate-200 transition cursor-pointer shrink-0">
+                        Pulihkan
+                    </button>
+                </div>
+            </div>
+            </div>
+
+            <!-- TAB 3: PENGATURAN PANGGUNG -->
+            <div id="tab-content-settings" class="hidden space-y-6">
+                
+                <!-- Jumlah Pemenang Sekali Acak -->
+                <div>
+                    <div class="flex items-center justify-between mb-2.5">
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-300">Jumlah Pemenang Sekali Acak</label>
+                        <span class="text-xs font-mono font-bold text-neonGold" id="drawer-wcount-label">20 Pemenang</span>
+                    </div>
+                    <div class="grid grid-cols-5 gap-2 mb-2.5">
+                        <button onclick="setWinnerCount(1)" data-wcount="1" class="drawer-wcount-btn py-2 rounded-xl border text-xs font-extrabold transition cursor-pointer border-white/15 bg-white/5 text-slate-300">1</button>
+                        <button onclick="setWinnerCount(2)" data-wcount="2" class="drawer-wcount-btn py-2 rounded-xl border border-white/15 bg-white/5 text-xs font-extrabold text-slate-300 hover:bg-white/10 transition cursor-pointer">2</button>
+                        <button onclick="setWinnerCount(3)" data-wcount="3" class="drawer-wcount-btn py-2 rounded-xl border border-white/15 bg-white/5 text-xs font-extrabold text-slate-300 hover:bg-white/10 transition cursor-pointer">3</button>
+                        <button onclick="setWinnerCount(5)" data-wcount="5" class="drawer-wcount-btn py-2 rounded-xl border text-xs font-extrabold hover:bg-white/10 transition cursor-pointer border-white/15 bg-white/5 text-slate-300">5</button>
+                        <button onclick="setWinnerCount(10)" data-wcount="10" class="drawer-wcount-btn py-2 rounded-xl border text-xs font-extrabold hover:bg-white/10 transition cursor-pointer border-white/15 bg-white/5 text-slate-300">10</button>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs text-slate-400">Atau masukkan angka kustom:</span>
+                        <input id="drawer-winner-custom-input" type="number" min="1" max="500" value="1" onchange="setWinnerCount(this.value)" class="w-20 px-3 py-1.5 rounded-xl bg-black/50 border border-white/15 focus:border-neonCyan focus:outline-none text-center font-mono text-sm font-bold text-neonCyan">
+                    </div>
+                </div>
+
+                <!-- Mode Latar Belakang (OBS / vMix Ready) -->
+                <div class="pt-2 border-t border-white/10">
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-2.5">Mode Latar Belakang Panggung</label>
+                    <div class="grid grid-cols-1 gap-2.5">
+                        <button onclick="setBgMode('stage')" id="bg-opt-stage" class="bg-mode-btn flex items-center justify-between p-3.5 rounded-2xl border border-neonCyan bg-neonCyan/10 text-left transition cursor-pointer">
+                            <div>
+                                <div class="text-sm font-bold text-white">Dark Stage Neon Glow</div>
+                                <div class="text-xs text-slate-400">Latar obsidian dengan cahaya ambient panggung</div>
+                            </div>
+                            <span class="w-4 h-4 rounded-full bg-neonCyan"></span>
+                        </button>
+
+                        <button onclick="setBgMode('pure-black')" id="bg-opt-pure-black" class="bg-mode-btn flex items-center justify-between p-3.5 rounded-2xl border border-white/15 bg-white/5 text-left transition cursor-pointer">
+                            <div>
+                                <div class="text-sm font-bold text-white">Pure Black (#000000)</div>
+                                <div class="text-xs text-slate-400">Hitam pekat ideal untuk layar LED pitch halus</div>
+                            </div>
+                            <span class="w-4 h-4 rounded-full bg-black border border-white/30"></span>
+                        </button>
+
+                        <button onclick="setBgMode('transparent')" id="bg-opt-transparent" class="bg-mode-btn flex items-center justify-between p-3.5 rounded-2xl border border-white/15 bg-white/5 text-left transition cursor-pointer">
+                            <div>
+                                <div class="text-sm font-bold text-white">Transparan (vMix / OBS Overlay)</div>
+                                <div class="text-xs text-slate-400">Latar tembus pandang untuk Browser Source NDI/OBS</div>
+                            </div>
+                            <span class="w-4 h-4 rounded-full border border-dashed border-white/60"></span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Mode & Durasi Pengacakan -->
+                <div class="space-y-3 pt-2 border-t border-white/10">
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-300">Mode Pengacakan Undian</label>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <button onclick="setDrawMode('timer')" id="drawmode-opt-timer" class="drawmode-btn flex flex-col items-start p-3 rounded-2xl border border-neonCyan bg-neonCyan/10 text-left transition cursor-pointer">
+                            <div class="text-xs sm:text-sm font-extrabold text-white">⏱️ Durasi Otomatis</div>
+                            <div class="text-[11px] text-slate-400 mt-0.5">Berhenti otomatis sesuai hitung mundur</div>
+                        </button>
+
+                        <button onclick="setDrawMode('manual')" id="drawmode-opt-manual" class="drawmode-btn flex flex-col items-start p-3 rounded-2xl border border-white/15 bg-white/5 text-left transition cursor-pointer">
+                            <div class="text-xs sm:text-sm font-extrabold text-white">⏯️ Start &amp; Stop</div>
+                            <div class="text-[11px] text-slate-400 mt-0.5">Berhenti manual saat tombol Stop ditekan</div>
+                        </button>
+                    </div>
+
+                    <div id="spin-duration-section" class="pt-1">
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-2">Durasi Ketegangan Pengacakan</label>
+                        <div class="grid grid-cols-4 gap-2">
+                            <button onclick="setSpinDuration(3000)" data-dur="3000" class="dur-btn py-2.5 rounded-xl border border-white/15 bg-white/5 text-sm font-bold text-slate-300 hover:bg-white/10 transition cursor-pointer">3 Detik</button>
+                            <button onclick="setSpinDuration(5000)" data-dur="5000" class="dur-btn py-2.5 rounded-xl border border-neonCyan bg-neonCyan/15 text-sm font-bold text-neonCyan transition cursor-pointer">5 Detik</button>
+                            <button onclick="setSpinDuration(8000)" data-dur="8000" class="dur-btn py-2.5 rounded-xl border border-white/15 bg-white/5 text-sm font-bold text-slate-300 hover:bg-white/10 transition cursor-pointer">8 Detik</button>
+                            <button onclick="setSpinDuration(10000)" data-dur="10000" class="dur-btn py-2.5 rounded-xl border border-white/15 bg-white/5 text-sm font-bold text-slate-300 hover:bg-white/10 transition cursor-pointer">10 Detik</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Opsi Otomatis & Audio -->
+                <div class="space-y-3 pt-2 border-t border-white/10">
+                    <label class="flex items-center justify-between p-3 rounded-2xl bg-white/5 border border-white/10 cursor-pointer">
+                        <div>
+                            <div class="text-sm font-bold text-white">Otomatis Hapus Pemenang Terpilih</div>
+                            <div class="text-xs text-slate-400">Langsung simpan &amp; keluarkan pemenang dari arena saat terpilih</div>
+                        </div>
+                        <input id="setting-autoremove-checkbox" type="checkbox" checked="" onchange="toggleAutoRemove(this.checked)" class="w-5 h-5 accent-neonGold rounded cursor-pointer">
+                    </label>
+
+                    <label class="flex items-center justify-between p-3 rounded-2xl bg-white/5 border border-white/10 cursor-pointer">
+                        <div>
+                            <div class="text-sm font-bold text-white">Efek Suara Sintetis (SFX)</div>
+                            <div class="text-xs text-slate-400">Suara ketegangan acak &amp; fanfare pemenang</div>
+                        </div>
+                        <input id="setting-sfx-checkbox" type="checkbox" checked="" onchange="toggleAudioFromCheckbox(this.checked)" class="w-5 h-5 accent-neonCyan rounded cursor-pointer">
+                    </label>
+
+                    <label class="flex items-center justify-between p-3 rounded-2xl bg-white/5 border border-white/10 cursor-pointer">
+                        <div>
+                            <div class="text-sm font-bold text-white">Sembunyikan Hint Keyboard</div>
+                            <div class="text-xs text-slate-400">Tampilan lebih bersih untuk siaran langsung</div>
+                        </div>
+                        <input id="setting-hide-hint" type="checkbox" onchange="toggleHintVisibility(this.checked)" class="w-5 h-5 accent-neonCyan rounded cursor-pointer">
+                    </label>
+
+                    <label class="flex items-center justify-between p-3 rounded-2xl bg-white/5 border border-white/10 cursor-pointer">
+                        <div>
+                            <div class="text-sm font-bold text-white">Kursor Laser Merah Panggung</div>
+                            <div class="text-xs text-slate-400">Ganti panah kursor menjadi titik laser merah kecil</div>
+                        </div>
+                        <input id="setting-laser-cursor" type="checkbox" checked="" onchange="toggleLaserCursor(this.checked)" class="w-5 h-5 accent-rose-500 rounded cursor-pointer">
+                    </label>
+
+                    <label class="flex items-center justify-between p-3 rounded-2xl bg-white/5 border border-white/10 cursor-pointer">
+                        <div>
+                            <div class="text-sm font-bold text-white">Tampilkan Daftar Peserta di Layar</div>
+                            <div class="text-xs text-slate-400">Kotak daftar peserta yang bisa langsung diedit di sisi kanan</div>
+                        </div>
+                        <input id="setting-show-roster" type="checkbox" checked="" onchange="toggleStageRosterVisibility(this.checked)" class="w-5 h-5 accent-neonCyan rounded cursor-pointer">
+                    </label>
+                </div>
+
+                <!-- Pintasan Keyboard -->
+                <div class="p-4 rounded-2xl bg-black/40 border border-white/10 space-y-2">
+                    <div class="text-xs font-bold uppercase tracking-wider text-neonCyan">Pintasan Keyboard Operator</div>
+                    <div class="flex justify-between text-xs text-slate-300"><span>Mulai Acak Pemenang</span><kbd class="font-mono bg-white/10 px-2 py-0.5 rounded">Spasi</kbd></div>
+                    <div class="flex justify-between text-xs text-slate-300"><span>Hide / Show Panel &amp; Kontrol</span><kbd class="font-mono bg-white/10 px-2 py-0.5 rounded">H</kbd></div>
+                    <div class="flex justify-between text-xs text-slate-300"><span>Buka / Tutup Panel Operator</span><kbd class="font-mono bg-white/10 px-2 py-0.5 rounded">Tab / S</kbd></div>
+                    <div class="flex justify-between text-xs text-slate-300"><span>Mode Layar Penuh</span><kbd class="font-mono bg-white/10 px-2 py-0.5 rounded">F</kbd></div>
+                </div>
+            </div>
+
+        </div>
+    </aside>
+
+    <!-- Toast Notifikasi Non-Intrusif -->
+    <div id="toast-container" class="fixed bottom-24 right-6 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Titik Laser Merah Pengganti Kursor -->
+    <div id="laser-pointer-dot" aria-hidden="true"></div>
+
+    <script>
+        /**
+         * ============================================================================
+         * KONFIGURASI STATE GLOBAL, TEMA WARNA & PENYIMPANAN LOCALSTORAGE
+         * ============================================================================
+         */
+        const STORAGE_KEYS = {
+            PARTICIPANTS: 'undian_modern_participants_v2',
+            WINNERS: 'undian_modern_winners_v2',
+            PRIZES: 'undian_modern_prizes_v2',
+            SETTINGS: 'undian_modern_settings_v2',
+            TITLE: 'undian_modern_title_v2',
+            SUBTITLE: 'undian_modern_subtitle_v2'
+        };
+
+        const PILL_THEMES = [
+            { bg: 'rgba(0, 245, 212, 0.14)', border: 'rgba(0, 245, 212, 0.45)', dot: '#00F5D4' },
+            { bg: 'rgba(139, 92, 246, 0.18)', border: 'rgba(139, 92, 246, 0.50)', dot: '#A78BFA' },
+            { bg: 'rgba(255, 0, 127, 0.14)', border: 'rgba(255, 0, 127, 0.45)', dot: '#FF007F' },
+            { bg: 'rgba(56, 189, 248, 0.15)', border: 'rgba(56, 189, 248, 0.45)', dot: '#38BDF8' },
+            { bg: 'rgba(255, 209, 102, 0.14)', border: 'rgba(255, 209, 102, 0.45)', dot: '#FFD166' },
+            { bg: 'rgba(52, 211, 153, 0.14)', border: 'rgba(52, 211, 153, 0.45)', dot: '#34D399' }
+        ];
+
+        const SAMPLE_PARTICIPANTS = [
+            'Rizky Pratama - Divisi IT', 'Siti Rahmawati - HRD', 'Budi Santoso - Operasional',
+            'Anisa Fitriani - Riset & Inovasi', 'Dimas Anggara - Pemasaran', 'Citra Kirana - Event & Aktivasi',
+            'Hendra Wijaya - Produksi', 'Maya Sari - Akuntansi', 'Fajar Nugroho - Logistik',
+            'Putri Maharani - Legal', 'Arif Hidayat - Engineering', 'Naufal Azhar - UI/UX Design',
+            'Intan Permata - Public Relations', 'Reza Pahlevi - Quality Assurance', 'Kartika Sari - Kemitraan',
+            'Bagus Setiawan - Keamanan', 'Tari Wulandari - Sekretariat', 'Yoga Permana - Sales B2B',
+            'Fitri Handayani - Audit Internal', 'Ratna Kumala - Administrasi', 'Olivia Tan - Bisnis Internasional',
+            'Eko Prasetyo - Pengadaan', 'Dedi Kurniawan - Gudang', 'Mega Utami - Rekrutmen',
+            'Ilham Ramadhan - Mobile Dev', 'Galih Saputra - Data Analyst', 'Nadia Putri - Customer Care',
+            'Wahyu Hidayat - Infrastruktur', 'Rina Marlina - Finance', 'Taufik Ismail - Strategi Bisnis'
+        ];
+
+        const SAMPLE_PRIZES = [
+            'Grand Prize: Sepeda Motor Listrik - 1 Unit',
+            'Hadiah Utama 1: Smart TV 4K 55 Inch - 2 Unit',
+            'Hadiah Utama 2: Smartphone Flagship - 3 Unit',
+            'Doorprize: Logam Mulia 2 Gram - 5 Pemenang',
+            'Hadiah Hiburan: E-Wallet Rp 500.000 - 10 Pemenang'
+        ];
+
+        // Contoh 1 hadiah default (lengkap dengan gambar SVG data URI) saat pertama kali dibuka
+        const DEFAULT_INITIAL_PRIZE = {
+            id: 'pr_default_grand_prize',
+            name: 'Grand Prize: Sepeda Motor Listrik',
+            meta: '1 Unit',
+            image: 'data:image/svg+xml;utf8,' + encodeURIComponent(`
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 150" width="240" height="150">
+                    <defs>
+                        <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#1E1B4B"/>
+                            <stop offset="100%" stop-color="#0F172A"/>
+                        </linearGradient>
+                        <linearGradient id="bodyGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                            <stop offset="0%" stop-color="#00F5D4"/>
+                            <stop offset="100%" stop-color="#38BDF8"/>
+                        </linearGradient>
+                    </defs>
+                    <rect width="240" height="150" rx="18" fill="url(#bgGrad)"/>
+                    <circle cx="58" cy="106" r="24" fill="none" stroke="#FFD166" stroke-width="5"/>
+                    <circle cx="58" cy="106" r="8" fill="#FFD166"/>
+                    <circle cx="182" cy="106" r="24" fill="none" stroke="#FFD166" stroke-width="5"/>
+                    <circle cx="182" cy="106" r="8" fill="#FFD166"/>
+                    <path d="M58 106 L96 64 L148 64 L182 106" fill="none" stroke="url(#bodyGrad)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M138 64 L152 34 L170 34" fill="none" stroke="#E2E8F0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+                    <rect x="86" y="54" width="38" height="10" rx="5" fill="#FFD166"/>
+                    <text x="120" y="24" text-anchor="middle" fill="#FFD166" font-family="Arial, sans-serif" font-size="11" font-weight="bold">GRAND PRIZE</text>
+                </svg>
+            `)
+        };
+
+        let state = {
+            participants: [],
+            winners: [],
+            prizes: [],
+            activePrizeId: '',
+            roundCount: 0,
+            isSpinning: false,
+            manualStopRequested: false,
+            rosterCollapsed: false,
+            currentCandidates: [],
+            highlightedIds: new Set(),
+            settings: {
+                winnerCount: 1,
+                drawMode: 'timer',
+                bgMode: 'stage',
+                spinDuration: 5000,
+                sfxEnabled: true,
+                autoRemoveWinners: true,
+                hideHint: false,
+                laserCursor: true,
+                showStageRoster: true,
+                hideStagePanelsAndControls: false
+            }
+        };
+
+        /**
+         * ============================================================================
+         * PENYIMPANAN LOCALSTORAGE & MANAJEMEN DATA
+         * ============================================================================
+         */
+        function loadFromStorage() {
+            try {
+                const savedParticipants = localStorage.getItem(STORAGE_KEYS.PARTICIPANTS);
+                const savedWinners = localStorage.getItem(STORAGE_KEYS.WINNERS);
+                const savedPrizes = localStorage.getItem(STORAGE_KEYS.PRIZES);
+                const savedSettings = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+                const savedTitle = localStorage.getItem(STORAGE_KEYS.TITLE);
+
+                if (savedParticipants) state.participants = JSON.parse(savedParticipants);
+                if (savedWinners) state.winners = JSON.parse(savedWinners);
+                if (savedPrizes) state.prizes = JSON.parse(savedPrizes);
+                if (savedSettings) {
+                    state.settings = { ...state.settings, ...JSON.parse(savedSettings) };
+                }
+                if (savedTitle) {
+                    const t1 = document.getElementById('event-title');
+                    const t2 = document.getElementById('event-title-mobile');
+                    if (t1) t1.innerText = savedTitle;
+                    if (t2) t2.innerText = savedTitle;
+                }
+
+                if (state.winners.length > 0) {
+                    state.roundCount = Math.max(...state.winners.map(w => w.round || 1));
+                }
+                if (state.prizes.length > 0 && !state.activePrizeId) {
+                    state.activePrizeId = state.prizes[0].id;
+                }
+            } catch (e) {
+                console.warn('Gagal memuat data penyimpanan:', e);
+            }
+        }
+
+        function saveParticipants() {
+            try { localStorage.setItem(STORAGE_KEYS.PARTICIPANTS, JSON.stringify(state.participants)); } catch (e) {}
+        }
+
+        function saveWinners() {
+            try { localStorage.setItem(STORAGE_KEYS.WINNERS, JSON.stringify(state.winners)); } catch (e) {}
+        }
+
+        function savePrizes() {
+            try { localStorage.setItem(STORAGE_KEYS.PRIZES, JSON.stringify(state.prizes)); } catch (e) {}
+        }
+
+        function saveSettings() {
+            try { localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(state.settings)); } catch (e) {}
+        }
+
+        function parseParticipantLine(line) {
+            const cleaned = line.trim();
+            if (!cleaned) return null;
+            const sepMatch = cleaned.match(/\s+[-–|]\s+/);
+            if (sepMatch) {
+                const idx = sepMatch.index;
+                const name = cleaned.slice(0, idx).trim();
+                const meta = cleaned.slice(idx + sepMatch[0].length).trim();
+                return name ? { id: 'p_' + Math.random().toString(36).slice(2, 9) + Date.now().toString(36), name, meta } : null;
+            }
+            return { id: 'p_' + Math.random().toString(36).slice(2, 9) + Date.now().toString(36), name: cleaned, meta: '' };
+        }
+
+        function addBulkParticipants(replaceAll = false) {
+            const raw = document.getElementById('bulk-input').value;
+            const lines = raw.split(/\r?\n/).map(parseParticipantLine).filter(Boolean);
+            if (lines.length === 0) {
+                showToast('Masukkan minimal 1 nama peserta terlebih dahulu.', 'warn');
+                return;
+            }
+            if (replaceAll) {
+                state.participants = lines;
+                showToast(`Daftar diganti dengan ${lines.length} peserta.`);
+            } else {
+                state.participants = [...state.participants, ...lines];
+                showToast(`+${lines.length} peserta ditambahkan ke lobi.`);
+            }
+            document.getElementById('bulk-input').value = '';
+            saveParticipants();
+            refreshAllUI(true);
+        }
+
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const text = e.target.result;
+                document.getElementById('bulk-input').value = text;
+                showToast(`File "${file.name}" siap diimpor. Klik "+ Tambah ke Arena".`);
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        function loadSampleData() {
+            const items = SAMPLE_PARTICIPANTS.map(parseParticipantLine).filter(Boolean);
+            state.participants = [...state.participants, ...items];
+            saveParticipants();
+            refreshAllUI(true);
+            showToast('+30 peserta contoh ditambahkan!');
+        }
+
+        function loadThousandSampleData(count = 1500) {
+            const firstNames = ['Adi', 'Budi', 'Citra', 'Dewi', 'Eko', 'Fajar', 'Gita', 'Hendra', 'Indah', 'Joko', 'Kartika', 'Lukman', 'Maya', 'Naufal', 'Olivia', 'Putri', 'Rizky', 'Siti', 'Tari', 'Wahyu'];
+            const lastNames = ['Pratama', 'Wijaya', 'Santoso', 'Kusuma', 'Saputra', 'Permata', 'Hidayat', 'Nugroho', 'Rahmawati', 'Handayani', 'Anggara', 'Setiawan', 'Lestari', 'Ramadhan', 'Utami'];
+            const depts = ['IT', 'HRD', 'Finance', 'Marketing', 'Operasional', 'Logistik', 'Produksi', 'Sales', 'R&D', 'Legal'];
+            const generated = [];
+            for (let i = 1; i <= count; i++) {
+                const fn = firstNames[i % firstNames.length];
+                const ln = lastNames[(i * 7) % lastNames.length];
+                const dp = depts[(i * 3) % depts.length];
+                generated.push({
+                    id: 'p_bulk_' + i + '_' + Math.random().toString(36).slice(2, 6),
+                    name: `${fn} ${ln}`,
+                    meta: `${dp} #${String(i).padStart(4, '0')}`
+                });
+            }
+            state.participants = generated;
+            saveParticipants();
+            refreshAllUI(true);
+            showToast(`Simulasi ${count.toLocaleString('id-ID')} peserta dimuat (60 FPS Ready)!`);
+        }
+
+        function clearAllParticipants() {
+            state.participants = [];
+            saveParticipants();
+            refreshAllUI(true);
+            showToast('Semua peserta telah dikosongkan.', 'warn');
+        }
+
+        function removeParticipantById(id) {
+            state.participants = state.participants.filter(p => p.id !== id);
+            saveParticipants();
+            refreshAllUI(true);
+        }
+
+        function quickAddSingleParticipant() {
+            const input = document.getElementById('quick-add-stage-input');
+            if (!input) return;
+            const parsed = parseParticipantLine(input.value);
+            if (!parsed) return;
+            state.participants.push(parsed);
+            input.value = '';
+            saveParticipants();
+            refreshAllUI(false);
+            showToast(`"${parsed.name}" ditambahkan ke daftar.`);
+        }
+
+        function updateParticipantInline(id, rawText) {
+            const parsed = parseParticipantLine(rawText);
+            if (!parsed) {
+                renderStageRosterPanel();
+                return;
+            }
+            const idx = state.participants.findIndex(p => p.id === id);
+            if (idx === -1) return;
+            if (state.participants[idx].name === parsed.name && (state.participants[idx].meta || '') === (parsed.meta || '')) {
+                return;
+            }
+            state.participants[idx].name = parsed.name;
+            state.participants[idx].meta = parsed.meta;
+            spriteCache.clear();
+            saveParticipants();
+            refreshAllUI(false);
+            showToast('Perubahan nama peserta disimpan.');
+        }
+
+        function toggleStageRosterCollapse() {
+            state.rosterCollapsed = !state.rosterCollapsed;
+            const body = document.getElementById('stage-roster-body');
+            const icon = document.getElementById('icon-roster-chevron');
+            if (body) body.classList.toggle('hidden', state.rosterCollapsed);
+            if (icon) icon.style.transform = state.rosterCollapsed ? 'rotate(180deg)' : 'rotate(0deg)';
+        }
+
+        function toggleStageRosterVisibility(show) {
+            state.settings.showStageRoster = !!show;
+            saveSettings();
+            applySettingsToUI();
+        }
+
+        function toggleBottomLeftStageElements() {
+            state.settings.hideStagePanelsAndControls = !state.settings.hideStagePanelsAndControls;
+            saveSettings();
+            applySettingsToUI();
+        }
+
+        function setBgMode(mode) {
+            state.settings.bgMode = mode;
+            saveSettings();
+            applySettingsToUI();
+        }
+
+        function setDrawMode(mode) {
+            state.settings.drawMode = mode;
+            saveSettings();
+            applySettingsToUI();
+        }
+
+        function setSpinDuration(ms) {
+            state.settings.spinDuration = ms;
+            saveSettings();
+            applySettingsToUI();
+        }
+
+        function toggleAutoRemove(checked) {
+            state.settings.autoRemoveWinners = checked;
+            saveSettings();
+            applySettingsToUI();
+        }
+
+        function toggleAudio() {
+            state.settings.sfxEnabled = !state.settings.sfxEnabled;
+            saveSettings();
+            applySettingsToUI();
+            showToast(state.settings.sfxEnabled ? 'Efek suara diaktifkan.' : 'Efek suara dimatikan.');
+        }
+
+        function toggleAudioFromCheckbox(checked) {
+            state.settings.sfxEnabled = checked;
+            saveSettings();
+            applySettingsToUI();
+        }
+
+        function toggleHintVisibility(hide) {
+            state.settings.hideHint = hide;
+            saveSettings();
+            applySettingsToUI();
+        }
+
+        function toggleLaserCursor(enabled) {
+            state.settings.laserCursor = enabled;
+            saveSettings();
+            applySettingsToUI();
+        }
+
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(() => {});
+            } else {
+                document.exitFullscreen().catch(() => {});
+            }
+        }
+
+        function openStagePage() {
+            closeDrawer();
+            state.settings.hideStagePanelsAndControls = true;
+            saveSettings();
+            applySettingsToUI();
+            if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+                document.documentElement.requestFullscreen().catch(() => {});
+            }
+            showToast('Stage Page dimunculkan.');
+        }
+
+        function setWinnerCount(val) {
+            const parsed = parseInt(val, 10);
+            const safeVal = Number.isFinite(parsed) ? Math.min(500, Math.max(1, parsed)) : 1;
+            state.settings.winnerCount = safeVal;
+            saveSettings();
+            applySettingsToUI();
+        }
+
+        function updateMainDrawButtonUI() {
+            const btn = document.getElementById('btn-draw');
+            const btnText = document.getElementById('btn-draw-text');
+            if (!btn || !btnText) return;
+
+            btn.disabled = !state.isSpinning && state.participants.length === 0;
+
+            if (state.isSpinning) {
+                btnText.innerText = state.settings.drawMode === 'manual' ? 'STOP' : 'MENGACAK...';
+                btn.classList.add('ring-4', 'ring-neonMagenta/60');
+            } else {
+                btnText.innerText = 'START';
+                btn.classList.remove('ring-4', 'ring-neonMagenta/60');
+            }
+        }
+
+        function handleMainDrawButtonClick() {
+            if (state.isSpinning) {
+                if (state.settings.drawMode === 'manual') {
+                    stopManualDraw();
+                }
+                return;
+            }
+            startDraw();
+        }
+
+        function applySettingsToUI() {
+            const body = document.body;
+            const wCount = state.settings.winnerCount || 1;
+
+            // Sinkronisasi preset & input jumlah pemenang
+            document.querySelectorAll('.wcount-preset-btn').forEach(btn => {
+                const active = parseInt(btn.dataset.wcount, 10) === wCount;
+                btn.classList.toggle('bg-neonCyan', active);
+                btn.classList.toggle('text-obsidian', active);
+                btn.classList.toggle('bg-white/5', !active);
+                btn.classList.toggle('text-slate-300', !active);
+            });
+            document.querySelectorAll('.drawer-wcount-btn').forEach(btn => {
+                const active = parseInt(btn.dataset.wcount, 10) === wCount;
+                btn.classList.toggle('border-neonCyan', active);
+                btn.classList.toggle('bg-neonCyan/15', active);
+                btn.classList.toggle('text-neonCyan', active);
+                btn.classList.toggle('border-white/15', !active);
+                btn.classList.toggle('bg-white/5', !active);
+                btn.classList.toggle('text-slate-300', !active);
+            });
+            const qInput = document.getElementById('quick-winner-custom-input');
+            const dInput = document.getElementById('drawer-winner-custom-input');
+            const dLabel = document.getElementById('drawer-wcount-label');
+            if (qInput) qInput.value = wCount;
+            if (dInput) dInput.value = wCount;
+            if (dLabel) dLabel.innerText = `${wCount} Pemenang`;
+
+            // Mode latar belakang
+            body.classList.remove('bg-stage', 'bg-pure-black', 'bg-transparent');
+            body.classList.add(`bg-${state.settings.bgMode || 'stage'}`);
+            const ambient = document.getElementById('ambient-bg');
+            if (ambient) ambient.style.opacity = state.settings.bgMode === 'stage' ? '1' : '0';
+
+            ['stage', 'pure-black', 'transparent'].forEach(m => {
+                const btn = document.getElementById(`bg-opt-${m}`);
+                if (!btn) return;
+                const active = state.settings.bgMode === m;
+                btn.classList.toggle('border-neonCyan', active);
+                btn.classList.toggle('bg-neonCyan/10', active);
+                btn.classList.toggle('border-white/15', !active);
+                btn.classList.toggle('bg-white/5', !active);
+            });
+
+            // Mode pengacakan & durasi
+            const isTimer = state.settings.drawMode !== 'manual';
+            const btnTimer = document.getElementById('drawmode-opt-timer');
+            const btnManual = document.getElementById('drawmode-opt-manual');
+            const durSection = document.getElementById('spin-duration-section');
+            const hintAction = document.getElementById('hint-action-label');
+
+            if (btnTimer) {
+                btnTimer.classList.toggle('border-neonCyan', isTimer);
+                btnTimer.classList.toggle('bg-neonCyan/10', isTimer);
+                btnTimer.classList.toggle('border-white/15', !isTimer);
+                btnTimer.classList.toggle('bg-white/5', !isTimer);
+            }
+            if (btnManual) {
+                btnManual.classList.toggle('border-neonCyan', !isTimer);
+                btnManual.classList.toggle('bg-neonCyan/10', !isTimer);
+                btnManual.classList.toggle('border-white/15', isTimer);
+                btnManual.classList.toggle('bg-white/5', isTimer);
+            }
+            if (durSection) durSection.classList.toggle('hidden', !isTimer);
+            if (hintAction) hintAction.innerText = isTimer ? 'mengacak' : 'Start / Stop';
+
+            document.querySelectorAll('.dur-btn').forEach(btn => {
+                const active = parseInt(btn.dataset.dur, 10) === state.settings.spinDuration;
+                btn.classList.toggle('border-neonCyan', active);
+                btn.classList.toggle('bg-neonCyan/15', active);
+                btn.classList.toggle('text-neonCyan', active);
+                btn.classList.toggle('border-white/15', !active);
+                btn.classList.toggle('bg-white/5', !active);
+                btn.classList.toggle('text-slate-300', !active);
+            });
+
+            // Checkbox pengaturan
+            const autoCb = document.getElementById('setting-autoremove-checkbox');
+            if (autoCb) autoCb.checked = !!state.settings.autoRemoveWinners;
+
+            const sfxCb = document.getElementById('setting-sfx-checkbox');
+            const iconOn = document.getElementById('icon-sound-on');
+            const iconOff = document.getElementById('icon-sound-off');
+            if (sfxCb) sfxCb.checked = !!state.settings.sfxEnabled;
+            if (iconOn) iconOn.classList.toggle('hidden', !state.settings.sfxEnabled);
+            if (iconOff) iconOff.classList.toggle('hidden', !!state.settings.sfxEnabled);
+
+            const hintCb = document.getElementById('setting-hide-hint');
+            const hintEl = document.getElementById('draw-hint');
+            if (hintCb) hintCb.checked = !!state.settings.hideHint;
+            if (hintEl) hintEl.classList.toggle('hidden', !!state.settings.hideHint);
+
+            const laserCb = document.getElementById('setting-laser-cursor');
+            const laserDot = document.getElementById('laser-pointer-dot');
+            if (laserCb) laserCb.checked = state.settings.laserCursor !== false;
+            if (state.settings.laserCursor !== false) {
+                body.classList.add('laser-cursor-active');
+            } else {
+                body.classList.remove('laser-cursor-active');
+                if (laserDot) laserDot.style.opacity = '0';
+            }
+
+            const showRosterCb = document.getElementById('setting-show-roster');
+            const topRightControls = document.getElementById('top-right-stage-controls');
+            const quickWinnerBar = document.getElementById('quick-winner-count-bar');
+            const blBtnText = document.getElementById('btn-bottom-left-text');
+            const iconBlHide = document.getElementById('icon-bl-hide');
+            const iconBlShow = document.getElementById('icon-bl-show');
+
+            const isHiddenByToggle = !!state.settings.hideStagePanelsAndControls;
+
+            if (showRosterCb) showRosterCb.checked = state.settings.showStageRoster !== false;
+            if (topRightControls) {
+                topRightControls.classList.toggle('hidden', isHiddenByToggle);
+                topRightControls.classList.toggle('flex', !isHiddenByToggle);
+            }
+
+            if (quickWinnerBar) {
+                quickWinnerBar.classList.toggle('fixed', isHiddenByToggle);
+                quickWinnerBar.classList.toggle('top-4', isHiddenByToggle);
+                quickWinnerBar.classList.toggle('sm:top-5', isHiddenByToggle);
+                quickWinnerBar.classList.toggle('right-4', isHiddenByToggle);
+                quickWinnerBar.classList.toggle('sm:right-6', isHiddenByToggle);
+                quickWinnerBar.classList.toggle('z-30', isHiddenByToggle);
+            }
+
+            if (hintEl) {
+                hintEl.classList.toggle('hidden', !!state.settings.hideHint || isHiddenByToggle);
+            }
+
+            if (blBtnText) {
+                blBtnText.innerText = isHiddenByToggle ? 'Show' : 'Hide';
+            }
+            if (iconBlHide) iconBlHide.classList.toggle('hidden', isHiddenByToggle);
+            if (iconBlShow) iconBlShow.classList.toggle('hidden', !isHiddenByToggle);
+
+            updateMainDrawButtonUI();
+        }
+
+        /* ============================================================================
+         * MANAJEMEN HADIAH & GAMBAR HADIAH
+         * ============================================================================ */
+        let pendingPrizeImageData = '';
+
+        function parsePrizeLine(line) {
+            const cleaned = line.trim();
+            if (!cleaned) return null;
+            let image = '';
+            let rest = cleaned;
+            const pipeIdx = cleaned.indexOf('|');
+            if (pipeIdx !== -1) {
+                image = cleaned.slice(pipeIdx + 1).trim();
+                rest = cleaned.slice(0, pipeIdx).trim();
+            }
+            let name = rest;
+            let meta = '';
+            const sepMatch = rest.match(/\s+[-–]\s+/);
+            if (sepMatch) {
+                name = rest.slice(0, sepMatch.index).trim();
+                meta = rest.slice(sepMatch.index + sepMatch[0].length).trim();
+            }
+            return name ? {
+                id: 'pr_' + Math.random().toString(36).slice(2, 9) + Date.now().toString(36),
+                name,
+                meta,
+                image
+            } : null;
+        }
+
+        function previewSinglePrizeImage(url) {
+            const trimmed = (url || '').trim();
+            pendingPrizeImageData = trimmed;
+            const box = document.getElementById('single-prize-preview-box');
+            const img = document.getElementById('single-prize-preview-img');
+            if (!box || !img) return;
+            if (trimmed) {
+                img.src = trimmed;
+                box.classList.remove('hidden');
+                box.classList.add('flex');
+            } else {
+                img.src = '';
+                box.classList.add('hidden');
+                box.classList.remove('flex');
+            }
+        }
+
+        function handleSinglePrizeImageUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const urlInput = document.getElementById('single-prize-image-url');
+                if (urlInput) urlInput.value = e.target.result;
+                previewSinglePrizeImage(e.target.result);
+            };
+            reader.readAsDataURL(file);
+            event.target.value = '';
+        }
+
+        function clearSinglePrizePreview() {
+            pendingPrizeImageData = '';
+            const urlInput = document.getElementById('single-prize-image-url');
+            if (urlInput) urlInput.value = '';
+            previewSinglePrizeImage('');
+        }
+
+        function addSinglePrizeWithImage() {
+            const nameInput = document.getElementById('single-prize-name');
+            const metaInput = document.getElementById('single-prize-meta');
+            const urlInput = document.getElementById('single-prize-image-url');
+            const name = nameInput ? nameInput.value.trim() : '';
+            const meta = metaInput ? metaInput.value.trim() : '';
+            const image = (urlInput ? urlInput.value.trim() : '') || pendingPrizeImageData || '';
+
+            if (!name) {
+                showToast('Masukkan nama hadiah terlebih dahulu.', 'warn');
+                return;
+            }
+
+            const newPrize = {
+                id: 'pr_' + Math.random().toString(36).slice(2, 9) + Date.now().toString(36),
+                name,
+                meta,
+                image
+            };
+            state.prizes.unshift(newPrize);
+            state.activePrizeId = newPrize.id;
+            savePrizes();
+
+            if (nameInput) nameInput.value = '';
+            if (metaInput) metaInput.value = '';
+            clearSinglePrizePreview();
+            refreshAllUI(false);
+            showToast(`Hadiah "${name}" diaktifkan!`);
+        }
+
+        function addBulkPrizes(replaceAll = false) {
+            const ta = document.getElementById('prize-bulk-input');
+            const raw = ta ? ta.value : '';
+            const items = raw.split(/\r?\n/).map(parsePrizeLine).filter(Boolean);
+            if (items.length === 0) {
+                showToast('Masukkan minimal 1 baris nama hadiah.', 'warn');
+                return;
+            }
+            if (replaceAll) {
+                state.prizes = items;
+            } else {
+                state.prizes = [...state.prizes, ...items];
+            }
+            if (!state.prizes.some(p => p.id === state.activePrizeId)) {
+                state.activePrizeId = state.prizes[0] ? state.prizes[0].id : '';
+            }
+            if (ta) ta.value = '';
+            savePrizes();
+            refreshAllUI(false);
+            showToast(`${items.length} hadiah tersimpan.`);
+        }
+
+        function loadSamplePrizes() {
+            const items = SAMPLE_PRIZES.map(parsePrizeLine).filter(Boolean);
+            state.prizes = [...items, ...state.prizes];
+            if (!state.activePrizeId && state.prizes[0]) {
+                state.activePrizeId = state.prizes[0].id;
+            }
+            savePrizes();
+            refreshAllUI(false);
+            showToast('Contoh hadiah dimuat.');
+        }
+
+        function clearAllPrizes() {
+            state.prizes = [];
+            state.activePrizeId = '';
+            savePrizes();
+            refreshAllUI(false);
+            showToast('Semua hadiah dihapus.', 'warn');
+        }
+
+        function selectActivePrize(id) {
+            state.activePrizeId = id || '';
+            renderPrizeUI();
+        }
+
+        function deletePrizeById(id) {
+            state.prizes = state.prizes.filter(p => p.id !== id);
+            if (state.activePrizeId === id) {
+                state.activePrizeId = state.prizes[0] ? state.prizes[0].id : '';
+            }
+            savePrizes();
+            refreshAllUI(false);
+        }
+
+        function getActivePrize() {
+            return state.prizes.find(p => p.id === state.activePrizeId) || null;
+        }
+
+        function renderPrizeUI() {
+            const active = getActivePrize();
+            const sel = document.getElementById('stage-prize-select');
+            const countBadge = document.getElementById('tab-count-prizes');
+            if (countBadge) countBadge.innerText = state.prizes.length;
+
+            if (sel) {
+                sel.innerHTML = `<option value="" class="bg-[#0C0C12] text-slate-300">— Tanpa Label Hadiah —</option>` +
+                    state.prizes.map(p => `<option value="${escapeHtml(p.id)}" ${p.id === state.activePrizeId ? 'selected' : ''} class="bg-[#0C0C12] text-neonGold">${escapeHtml(p.name)}</option>`).join('');
+            }
+
+            const showcase = document.getElementById('stage-prize-showcase');
+            const imgWrap = document.getElementById('stage-prize-image-wrap');
+            const imgEl = document.getElementById('stage-prize-image');
+            const titleEl = document.getElementById('stage-prize-title');
+            const metaEl = document.getElementById('stage-prize-meta');
+
+            const mShowcase = document.getElementById('stage-prize-showcase-mobile');
+            const mImgWrap = document.getElementById('stage-prize-image-wrap-mobile');
+            const mImgEl = document.getElementById('stage-prize-image-mobile');
+            const mTitleEl = document.getElementById('stage-prize-title-mobile');
+
+            if (active) {
+                if (showcase) { showcase.classList.remove('hidden'); showcase.classList.add('flex'); }
+                if (titleEl) titleEl.innerText = active.name;
+                if (metaEl) {
+                    if (active.meta) {
+                        metaEl.innerText = `• ${active.meta}`;
+                        metaEl.classList.remove('hidden');
+                    } else {
+                        metaEl.classList.add('hidden');
+                    }
+                }
+                if (imgWrap && imgEl) {
+                    if (active.image) {
+                        imgEl.src = active.image;
+                        imgWrap.classList.remove('hidden');
+                    } else {
+                        imgEl.src = '';
+                        imgWrap.classList.add('hidden');
+                    }
+                }
+
+                if (mShowcase) { mShowcase.classList.remove('hidden'); mShowcase.classList.add('flex'); }
+                if (mTitleEl) mTitleEl.innerText = active.name;
+                if (mImgWrap && mImgEl) {
+                    if (active.image) {
+                        mImgEl.src = active.image;
+                        mImgWrap.classList.remove('hidden');
+                    } else {
+                        mImgEl.src = '';
+                        mImgWrap.classList.add('hidden');
+                    }
+                }
+            } else {
+                if (showcase) { showcase.classList.add('hidden'); showcase.classList.remove('flex'); }
+                if (mShowcase) { mShowcase.classList.add('hidden'); mShowcase.classList.remove('flex'); }
+            }
+
+            const drawerList = document.getElementById('drawer-prize-list');
+            if (drawerList) {
+                if (state.prizes.length === 0) {
+                    drawerList.innerHTML = `<div class="text-xs text-slate-500 text-center py-4">Belum ada hadiah tersimpan.</div>`;
+                } else {
+                    drawerList.innerHTML = state.prizes.map(p => {
+                        const isSelected = p.id === state.activePrizeId;
+                        return `
+                            <div onclick="selectActivePrize('${escapeHtml(p.id)}')" class="p-3 rounded-xl border ${isSelected ? 'border-neonGold bg-neonGold/15' : 'border-white/10 bg-white/[0.03] hover:bg-white/[0.07]'} flex items-center justify-between gap-2 cursor-pointer transition">
+                                <div class="flex items-center gap-2.5 min-w-0">
+                                    ${p.image ? `<img src="${escapeHtml(p.image)}" alt="" onerror="this.style.display='none'" class="w-9 h-9 rounded-lg object-contain bg-black/40 shrink-0">` : `<span class="text-base shrink-0">🎁</span>`}
+                                    <div class="min-w-0">
+                                        <div class="text-xs font-extrabold ${isSelected ? 'text-neonGold' : 'text-white'} truncate">${escapeHtml(p.name)}</div>
+                                        ${p.meta ? `<div class="text-[11px] text-slate-400 truncate">${escapeHtml(p.meta)}</div>` : ''}
+                                    </div>
+                                </div>
+                                <button type="button" onclick="event.stopPropagation(); deletePrizeById('${escapeHtml(p.id)}')" title="Hapus hadiah" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/15 transition cursor-pointer shrink-0">✕</button>
+                            </div>
+                        `;
+                    }).join('');
+                }
+            }
+        }
+
+        /* ============================================================================
+         * RENDER DAFTAR PESERTA (STAGE PANEL & DRAWER) + RIWAYAT PEMENANG
+         * ============================================================================ */
+        function escapeHtml(str) {
+            return String(str || '').replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[m]));
+        }
+
+        function renderStageRosterPanel() {
+            const countEl = document.getElementById('stage-roster-count');
+            const listEl = document.getElementById('stage-roster-list');
+            if (!countEl || !listEl) return;
+            countEl.innerText = state.participants.length;
+
+            if (state.participants.length === 0) {
+                listEl.innerHTML = `<div class="text-xs text-slate-500 text-center py-6">Belum ada peserta terdaftar.</div>`;
+                return;
+            }
+
+            listEl.innerHTML = state.participants.map((p, idx) => {
+                const combinedText = p.meta ? `${p.name} - ${p.meta}` : p.name;
+                return `
+                    <div class="group flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.08] border border-transparent hover:border-white/10 transition">
+                        <span class="text-[10px] font-mono text-slate-500 w-5 shrink-0">${idx + 1}.</span>
+                        <div contenteditable="true" spellcheck="false"
+                            onblur="updateParticipantInline('${escapeHtml(p.id)}', this.innerText)"
+                            onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}"
+                            class="flex-1 min-w-0 text-xs font-semibold text-slate-100 truncate focus:whitespace-normal focus:bg-black/60 focus:px-1.5 focus:py-0.5 focus:rounded cursor-text"
+                            title="Klik untuk mengedit peserta">${escapeHtml(combinedText)}</div>
+                        <button type="button" onclick="removeParticipantById('${escapeHtml(p.id)}')" title="Hapus peserta" class="opacity-60 group-hover:opacity-100 px-1.5 py-0.5 rounded text-[11px] text-slate-400 hover:text-rose-400 hover:bg-rose-500/15 transition cursor-pointer shrink-0">✕</button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderParticipantListInDrawer() {
+            const searchInput = document.getElementById('search-participant');
+            const query = (searchInput ? searchInput.value : '').trim().toLowerCase();
+            const listEl = document.getElementById('drawer-participant-list');
+            const filteredCountEl = document.getElementById('drawer-filtered-count');
+            const tabCountEl = document.getElementById('tab-count-participants');
+
+            if (tabCountEl) tabCountEl.innerText = state.participants.length;
+
+            const filtered = query
+                ? state.participants.filter(p => p.name.toLowerCase().includes(query) || (p.meta && p.meta.toLowerCase().includes(query)))
+                : state.participants;
+
+            if (filteredCountEl) filteredCountEl.innerText = filtered.length;
+            if (!listEl) return;
+
+            if (filtered.length === 0) {
+                listEl.innerHTML = `<div class="text-xs text-slate-500 text-center py-6">Tidak ada peserta yang cocok.</div>`;
+                return;
+            }
+
+            listEl.innerHTML = filtered.map((p, idx) => `
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white/[0.04] border border-white/10">
+                    <div class="min-w-0">
+                        <div class="text-xs font-bold text-white truncate"><span class="font-mono text-slate-500 mr-1.5">${idx + 1}.</span>${escapeHtml(p.name)}</div>
+                        ${p.meta ? `<div class="text-[11px] text-neonCyan truncate pl-5">${escapeHtml(p.meta)}</div>` : ''}
+                    </div>
+                    <button type="button" onclick="removeParticipantById('${escapeHtml(p.id)}')" class="px-2 py-1 rounded-lg text-xs text-slate-400 hover:text-rose-400 hover:bg-rose-500/15 transition cursor-pointer shrink-0">✕</button>
+                </div>
+            `).join('');
+        }
+
+        function copyAllParticipantsToClipboard() {
+            if (state.participants.length === 0) {
+                showToast('Daftar peserta masih kosong.', 'warn');
+                return;
+            }
+            const text = state.participants.map(p => p.meta ? `${p.name} - ${p.meta}` : p.name).join('\n');
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                showToast(`${state.participants.length} nama peserta disalin ke clipboard.`);
+            } catch (e) {
+                showToast('Gagal menyalin daftar.', 'warn');
+            }
+            document.body.removeChild(ta);
+        }
+
+        function renderWinnerHistory() {
+            const listEl = document.getElementById('winner-history-list');
+            const tabCountEl = document.getElementById('tab-count-winners');
+            if (tabCountEl) tabCountEl.innerText = state.winners.length;
+            if (!listEl) return;
+
+            if (state.winners.length === 0) {
+                listEl.innerHTML = `<div class="text-xs text-slate-500 text-center py-8">Belum ada pemenang tercatat.</div>`;
+                return;
+            }
+
+            const total = state.winners.length;
+            listEl.innerHTML = state.winners.map((w, idx) => {
+                const orderNum = total - idx;
+                return `
+                    <div class="p-3.5 rounded-2xl bg-neonGold/10 border border-neonGold/30 flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="px-2 py-0.5 rounded-full bg-neonGold text-obsidian font-black text-[10px]">#${orderNum}</span>
+                                <span class="px-2 py-0.5 rounded-full bg-white/10 text-neonCyan font-bold text-[10px]">Putaran #${w.round || 1}</span>
+                                <span class="text-[11px] font-mono text-slate-400">${escapeHtml(w.time || '')}</span>
+                            </div>
+                            <div class="text-sm font-extrabold text-white mt-1 truncate">${escapeHtml(w.name)}</div>
+                            ${w.meta ? `<div class="text-xs text-neonCyan truncate">${escapeHtml(w.meta)}</div>` : ''}
+                            ${w.prize ? `<div class="text-[11px] text-neonGold mt-0.5 truncate">🎁 ${escapeHtml(w.prize)}</div>` : ''}
+                        </div>
+                        <button type="button" onclick="restoreWinnerToPool('${escapeHtml(w.id)}')" title="Kembalikan ke undian" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-slate-200 transition cursor-pointer shrink-0">
+                            Pulihkan
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function restoreWinnerToPool(winnerId) {
+            const idx = state.winners.findIndex(w => w.id === winnerId);
+            if (idx === -1) return;
+            const [removed] = state.winners.splice(idx, 1);
+            const alreadyInPool = state.participants.some(p => p.name === removed.name && (p.meta || '') === (removed.meta || ''));
+            if (!alreadyInPool) {
+                state.participants.push({
+                    id: 'p_restored_' + Math.random().toString(36).slice(2, 8) + Date.now().toString(36),
+                    name: removed.name,
+                    meta: removed.meta || ''
+                });
+                saveParticipants();
+            }
+            saveWinners();
+            refreshAllUI(true);
+            showToast(`"${removed.name}" dikembalikan ke arena undian.`);
+        }
+
+        function clearWinnerHistory() {
+            state.winners = [];
+            state.roundCount = 0;
+            saveWinners();
+            renderWinnerHistory();
+            showToast('Riwayat pemenang dibersihkan.', 'warn');
+        }
+
+        function exportWinnersCSV() {
+            if (state.winners.length === 0) {
+                showToast('Belum ada data pemenang untuk diekspor.', 'warn');
+                return;
+            }
+            const headers = ['No', 'Putaran', 'Nama Pemenang', 'Keterangan/Divisi', 'Hadiah', 'Waktu'];
+            const rows = [...state.winners].reverse().map((w, i) => [
+                i + 1,
+                w.round || 1,
+                `"${String(w.name || '').replace(/"/g, '""')}"`,
+                `"${String(w.meta || '').replace(/"/g, '""')}"`,
+                `"${String(w.prize || '').replace(/"/g, '""')}"`,
+                `"${String(w.time || '').replace(/"/g, '""')}"`
+            ].join(','));
+            const csvContent = [headers.join(','), ...rows].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `pemenang-undian-${new Date().toISOString().slice(0, 10)}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('File CSV pemenang berhasil diunduh.');
+        }
+
+        /* ============================================================================
+         * DRAWER & NAVIGASI TAB OPERATOR
+         * ============================================================================ */
+        function openDrawer(tabName = 'participants') {
+            const backdrop = document.getElementById('operator-drawer-backdrop');
+            const drawer = document.getElementById('operator-drawer');
+            if (backdrop) backdrop.classList.remove('hidden');
+            if (drawer) drawer.classList.remove('translate-x-full');
+            switchTab(tabName);
+        }
+
+        function closeDrawer() {
+            const backdrop = document.getElementById('operator-drawer-backdrop');
+            const drawer = document.getElementById('operator-drawer');
+            if (backdrop) backdrop.classList.add('hidden');
+            if (drawer) drawer.classList.add('translate-x-full');
+        }
+
+        function switchTab(tabName) {
+            const tabs = ['participants', 'prizes', 'winners', 'settings'];
+            tabs.forEach(t => {
+                const btn = document.getElementById(`tab-btn-${t}`);
+                const content = document.getElementById(`tab-content-${t}`);
+                const active = t === tabName;
+                if (btn) {
+                    btn.classList.toggle('border-neonCyan', active);
+                    btn.classList.toggle('text-neonCyan', active);
+                    btn.classList.toggle('border-transparent', !active);
+                    btn.classList.toggle('text-slate-400', !active);
+                }
+                if (content) {
+                    content.classList.toggle('hidden', !active);
+                }
+            });
+        }
+
+        function refreshAllUI(rebuildArena = true) {
+            const emptyState = document.getElementById('empty-state');
+            if (emptyState) {
+                const showEmpty = state.participants.length === 0 && !state.isSpinning;
+                emptyState.classList.toggle('hidden', !showEmpty);
+                emptyState.classList.toggle('flex', showEmpty);
+            }
+            renderStageRosterPanel();
+            renderParticipantListInDrawer();
+            renderPrizeUI();
+            renderWinnerHistory();
+            updateMainDrawButtonUI();
+            if (rebuildArena) {
+                rebuildFloatingArena(true);
+            }
+        }
+
+        /* ============================================================================
+         * MESIN FISIKA ARENA LOBI MENGAMBANG (60 FPS HTML5 CANVAS)
+         * ============================================================================ */
+        const canvas = document.getElementById('lobby-canvas');
+        const ctx = canvas ? canvas.getContext('2d') : null;
+        const spriteCache = new Map();
+        let floatingNodes = [];
+        let animFrameId = null;
+        let lastFrameTime = 0;
+
+        function getPillSprite(participant, themeIdx) {
+            const compact = state.participants.length > 250;
+            const key = `${participant.name}__${participant.meta || ''}__${themeIdx}__${compact ? 'c' : 'n'}`;
+            if (spriteCache.has(key)) return spriteCache.get(key);
+
+            const theme = PILL_THEMES[themeIdx % PILL_THEMES.length];
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const fontSize = compact ? 12 : 14;
+            const metaFontSize = compact ? 10 : 11;
+            const padX = compact ? 12 : 16;
+            const height = compact ? 30 : 38;
+
+            const tempCanvas = document.createElement('canvas');
+            const tCtx = tempCanvas.getContext('2d');
+            tCtx.font = `800 ${fontSize}px "Plus Jakarta Sans", sans-serif`;
+            const nameW = tCtx.measureText(participant.name).width;
+
+            let metaW = 0;
+            if (participant.meta) {
+                tCtx.font = `700 ${metaFontSize}px "Plus Jakarta Sans", sans-serif`;
+                metaW = tCtx.measureText(participant.meta).width + 10;
+            }
+
+            const dotSpace = compact ? 12 : 18;
+            const totalW = Math.ceil(padX * 2 + dotSpace + nameW + metaW);
+
+            const off = document.createElement('canvas');
+            off.width = Math.ceil(totalW * dpr);
+            off.height = Math.ceil(height * dpr);
+            const oCtx = off.getContext('2d');
+            oCtx.scale(dpr, dpr);
+
+            const r = height / 2;
+            oCtx.beginPath();
+            oCtx.roundRect(1, 1, totalW - 2, height - 2, r);
+            oCtx.fillStyle = 'rgba(12, 14, 24, 0.78)';
+            oCtx.fill();
+            oCtx.fillStyle = theme.bg;
+            oCtx.fill();
+            oCtx.lineWidth = 1.4;
+            oCtx.strokeStyle = theme.border;
+            oCtx.stroke();
+
+            const dotR = compact ? 3 : 4;
+            oCtx.beginPath();
+            oCtx.arc(padX + dotR, height / 2, dotR, 0, Math.PI * 2);
+            oCtx.fillStyle = theme.dot;
+            oCtx.fill();
+
+            let curX = padX + dotSpace;
+            oCtx.textBaseline = 'middle';
+            oCtx.fillStyle = '#FFFFFF';
+            oCtx.font = `800 ${fontSize}px "Plus Jakarta Sans", sans-serif`;
+            oCtx.fillText(participant.name, curX, height / 2 + 0.5);
+
+            if (participant.meta) {
+                curX += nameW + 8;
+                oCtx.fillStyle = 'rgba(226, 232, 240, 0.72)';
+                oCtx.font = `700 ${metaFontSize}px "Plus Jakarta Sans", sans-serif`;
+                oCtx.fillText(participant.meta, curX, height / 2 + 0.5);
+            }
+
+            const result = { canvas: off, width: totalW, height };
+            spriteCache.set(key, result);
+            return result;
+        }
+
+        function rebuildFloatingArena(resetPositions = false) {
+            if (!canvas || !ctx) return;
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const width = window.innerWidth;
+            const height = window.innerHeight;
+            canvas.width = Math.floor(width * dpr);
+            canvas.height = Math.floor(height * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            const maxRendered = Math.min(state.participants.length, 450);
+            const existingById = new Map(floatingNodes.map(n => [n.participant.id, n]));
+            const nextNodes = [];
+
+            const topPad = 145;
+            const bottomPad = 135;
+            const usableW = Math.max(120, width - 60);
+            const usableH = Math.max(120, height - topPad - bottomPad);
+
+            for (let i = 0; i < maxRendered; i++) {
+                const p = state.participants[i];
+                const themeIdx = i % PILL_THEMES.length;
+                const sprite = getPillSprite(p, themeIdx);
+                const prev = !resetPositions ? existingById.get(p.id) : null;
+
+                if (prev) {
+                    prev.participant = p;
+                    prev.sprite = sprite;
+                    prev.x = Math.min(Math.max(20, prev.x), Math.max(40, width - sprite.width - 20));
+                    prev.y = Math.min(Math.max(topPad, prev.y), Math.max(topPad + 20, height - bottomPad - sprite.height));
+                    nextNodes.push(prev);
+                } else {
+                    const speedScale = maxRendered > 200 ? 0.65 : 1.0;
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = (18 + Math.random() * 28) * speedScale;
+                    nextNodes.push({
+                        participant: p,
+                        sprite,
+                        x: 30 + Math.random() * Math.max(40, usableW - sprite.width),
+                        y: topPad + Math.random() * Math.max(40, usableH - sprite.height),
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed,
+                        phase: Math.random() * Math.PI * 2
+                    });
+                }
+            }
+            floatingNodes = nextNodes;
+        }
+
+        function drawArenaFrame(nowSec) {
+            if (!canvas || !ctx) return;
+            const width = window.innerWidth;
+            const height = window.innerHeight;
+            ctx.clearRect(0, 0, width, height);
+
+            const topPad = 125;
+            const bottomPad = 120;
+            const hasHighlight = state.isSpinning && state.highlightedIds.size > 0;
+
+            for (let i = 0; i < floatingNodes.length; i++) {
+                const node = floatingNodes[i];
+                const isHighlighted = state.highlightedIds.has(node.participant.id);
+
+                ctx.save();
+                if (hasHighlight && !isHighlighted) {
+                    ctx.globalAlpha = 0.25;
+                } else {
+                    ctx.globalAlpha = 1;
+                }
+
+                const bobY = Math.sin(nowSec * 2.2 + node.phase) * 2.5;
+                const drawX = node.x;
+                const drawY = node.y + bobY;
+
+                if (isHighlighted) {
+                    ctx.shadowColor = '#00F5D4';
+                    ctx.shadowBlur = 24;
+                    ctx.translate(drawX + node.sprite.width / 2, drawY + node.sprite.height / 2);
+                    ctx.scale(1.12, 1.12);
+                    ctx.drawImage(node.sprite.canvas, -node.sprite.width / 2, -node.sprite.height / 2, node.sprite.width, node.sprite.height);
+                } else {
+                    ctx.drawImage(node.sprite.canvas, drawX, drawY, node.sprite.width, node.sprite.height);
+                }
+                ctx.restore();
+
+                // Pantulan batas arena
+                if (node.x < 16) {
+                    node.x = 16;
+                    node.vx = Math.abs(node.vx);
+                } else if (node.x + node.sprite.width > width - 16) {
+                    node.x = Math.max(16, width - 16 - node.sprite.width);
+                    node.vx = -Math.abs(node.vx);
+                }
+
+                if (node.y < topPad) {
+                    node.y = topPad;
+                    node.vy = Math.abs(node.vy);
+                } else if (node.y + node.sprite.height > height - bottomPad) {
+                    node.y = Math.max(topPad, height - bottomPad - node.sprite.height);
+                    node.vy = -Math.abs(node.vy);
+                }
+            }
+        }
+
+        function physicsStep(timestamp) {
+            if (!lastFrameTime) lastFrameTime = timestamp;
+            const dt = Math.min((timestamp - lastFrameTime) / 1000, 0.05);
+            lastFrameTime = timestamp;
+
+            const speedBoost = state.isSpinning ? 4.2 : 1.0;
+            for (let i = 0; i < floatingNodes.length; i++) {
+                const node = floatingNodes[i];
+                node.x += node.vx * dt * speedBoost;
+                node.y += node.vy * dt * speedBoost;
+            }
+
+            drawArenaFrame(timestamp / 1000);
+            animFrameId = requestAnimationFrame(physicsStep);
+        }
+
+        function startPhysicsLoop() {
+            if (animFrameId) cancelAnimationFrame(animFrameId);
+            lastFrameTime = performance.now();
+            animFrameId = requestAnimationFrame(physicsStep);
+        }
+
+        /* ============================================================================
+         * EFEK SUARA SINTETIS (WEB AUDIO API)
+         * ============================================================================ */
+        let audioCtx = null;
+
+        function ensureAudioContext() {
+            if (!state.settings.sfxEnabled) return null;
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (AudioContextClass) {
+                    audioCtx = new AudioContextClass();
+                }
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume().catch(() => {});
+            }
+            return audioCtx;
+        }
+
+        function playTickSound() {
+            const ctxAudio = ensureAudioContext();
+            if (!ctxAudio) return;
+            try {
+                const osc = ctxAudio.createOscillator();
+                const gain = ctxAudio.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(520 + Math.random() * 260, ctxAudio.currentTime);
+                gain.gain.setValueAtTime(0.04, ctxAudio.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctxAudio.currentTime + 0.045);
+                osc.connect(gain);
+                gain.connect(ctxAudio.destination);
+                osc.start();
+                osc.stop(ctxAudio.currentTime + 0.05);
+            } catch (e) {}
+        }
+
+        function playWinFanfare() {
+            const ctxAudio = ensureAudioContext();
+            if (!ctxAudio) return;
+            try {
+                const notes = [523.25, 659.25, 783.99, 1046.5];
+                notes.forEach((freq, idx) => {
+                    const startAt = ctxAudio.currentTime + idx * 0.09;
+                    const osc = ctxAudio.createOscillator();
+                    const gain = ctxAudio.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, startAt);
+                    gain.gain.setValueAtTime(0.08, startAt);
+                    gain.gain.exponentialRampToValueAtTime(0.001, startAt + 0.45);
+                    osc.connect(gain);
+                    gain.connect(ctxAudio.destination);
+                    osc.start(startAt);
+                    osc.stop(startAt + 0.48);
+                });
+            } catch (e) {}
+        }
+
+        /* ============================================================================
+         * LOGIKA PENGACAKAN & PENGUMUMAN PEMENANG
+         * ============================================================================ */
+        let spinIntervalId = null;
+        let spinTimeoutId = null;
+
+        function pickRandomCandidates(count) {
+            const pool = [...state.participants];
+            for (let i = pool.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [pool[i], pool[j]] = [pool[j], pool[i]];
+            }
+            return pool.slice(0, Math.min(count, pool.length));
+        }
+
+        function startDraw() {
+            if (state.isSpinning) return;
+            if (state.participants.length === 0) {
+                showToast('Tambahkan peserta terlebih dahulu sebelum mengundi.', 'warn');
+                openDrawer('participants');
+                return;
+            }
+
+            clearSpinTimers();
+            state.isSpinning = true;
+            state.manualStopRequested = false;
+            state.highlightedIds = new Set();
+            updateMainDrawButtonUI();
+
+            const targetCount = Math.min(state.settings.winnerCount || 1, state.participants.length);
+            const isManual = state.settings.drawMode === 'manual';
+            const duration = state.settings.spinDuration || 5000;
+            const startTime = performance.now();
+
+            const tickStep = () => {
+                if (!state.isSpinning) return;
+                const elapsed = performance.now() - startTime;
+                const progress = isManual ? 0.35 : Math.min(1, elapsed / duration);
+
+                const previewSet = pickRandomCandidates(targetCount);
+                state.highlightedIds = new Set(previewSet.map(p => p.id));
+                playTickSound();
+
+                if (!isManual && progress >= 1) {
+                    finishDraw(targetCount);
+                    return;
+                }
+
+                const nextInterval = isManual
+                    ? 65
+                    : Math.round(55 + Math.pow(progress, 2.2) * 260);
+                spinTimeoutId = setTimeout(tickStep, nextInterval);
+            };
+
+            tickStep();
+        }
+
+        function stopManualDraw() {
+            if (!state.isSpinning) return;
+            state.manualStopRequested = true;
+            const targetCount = Math.min(state.settings.winnerCount || 1, state.participants.length);
+            finishDraw(targetCount);
+        }
+
+        function clearSpinTimers() {
+            if (spinIntervalId) {
+                clearInterval(spinIntervalId);
+                spinIntervalId = null;
+            }
+            if (spinTimeoutId) {
+                clearTimeout(spinTimeoutId);
+                spinTimeoutId = null;
+            }
+        }
+
+        function finishDraw(targetCount) {
+            clearSpinTimers();
+            const chosen = pickRandomCandidates(targetCount);
+            state.currentCandidates = chosen;
+            state.highlightedIds = new Set(chosen.map(p => p.id));
+            state.isSpinning = false;
+            updateMainDrawButtonUI();
+            playWinFanfare();
+
+            if (state.settings.autoRemoveWinners && chosen.length > 0) {
+                recordWinnersToHistory(chosen, true);
+            }
+
+            openWinnerModal(chosen);
+        }
+
+        function recordWinnersToHistory(winnersList, removeFromPool) {
+            state.roundCount = (state.roundCount || 0) + 1;
+            const activePrize = getActivePrize();
+            const prizeLabel = activePrize ? activePrize.name : '';
+            const nowStr = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+            const newEntries = winnersList.map((p, idx) => ({
+                id: 'w_' + Date.now() + '_' + idx,
+                name: p.name,
+                meta: p.meta || '',
+                prize: prizeLabel,
+                round: state.roundCount,
+                time: nowStr
+            }));
+
+            state.winners = [...newEntries.reverse(), ...state.winners];
+            saveWinners();
+
+            if (removeFromPool) {
+                const winnerIds = new Set(winnersList.map(w => w.id));
+                state.participants = state.participants.filter(p => !winnerIds.has(p.id));
+                saveParticipants();
+                refreshAllUI(true);
+            } else {
+                renderWinnerHistory();
+            }
+        }
+
+        function openWinnerModal(winnersList) {
+            const modal = document.getElementById('winner-modal');
+            if (!modal) return;
+
+            const activePrize = getActivePrize();
+            const prizeBadge = document.getElementById('winner-modal-prize-badge');
+            const prizeText = document.getElementById('winner-modal-prize-text');
+
+            if (prizeBadge && prizeText) {
+                if (activePrize) {
+                    prizeText.innerText = activePrize.name;
+                    prizeBadge.classList.remove('hidden');
+                    prizeBadge.classList.add('inline-flex');
+                } else {
+                    prizeBadge.classList.add('hidden');
+                    prizeBadge.classList.remove('inline-flex');
+                }
+            }
+
+            const singleView = document.getElementById('single-winner-view');
+            const multiView = document.getElementById('multi-winner-view');
+
+            if (winnersList.length <= 1) {
+                if (singleView) singleView.classList.remove('hidden');
+                if (multiView) multiView.classList.add('hidden');
+
+                const w = winnersList[0] || { name: '—', meta: '' };
+                const nameEl = document.getElementById('winner-modal-name');
+                const metaEl = document.getElementById('winner-modal-meta');
+                if (nameEl) nameEl.innerText = w.name;
+                if (metaEl) {
+                    if (w.meta) {
+                        metaEl.innerText = w.meta;
+                        metaEl.classList.remove('hidden');
+                    } else {
+                        metaEl.classList.add('hidden');
+                    }
+                }
+            } else {
+                if (singleView) singleView.classList.add('hidden');
+                if (multiView) multiView.classList.remove('hidden');
+                renderAutoFitMultiWinners(winnersList);
+            }
+
+            const btnRemove = document.getElementById('btn-confirm-remove');
+            const btnKeep = document.getElementById('btn-confirm-keep');
+            const btnAutoDone = document.getElementById('btn-auto-done');
+
+            if (state.settings.autoRemoveWinners) {
+                if (btnRemove) btnRemove.classList.add('hidden');
+                if (btnKeep) btnKeep.classList.add('hidden');
+                if (btnAutoDone) {
+                    btnAutoDone.classList.remove('hidden');
+                    btnAutoDone.classList.add('inline-flex');
+                }
+            } else {
+                if (btnRemove) btnRemove.classList.remove('hidden');
+                if (btnKeep) btnKeep.classList.remove('hidden');
+                if (btnAutoDone) {
+                    btnAutoDone.classList.add('hidden');
+                    btnAutoDone.classList.remove('inline-flex');
+                }
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function renderAutoFitMultiWinners(winnersList) {
+            const grid = document.getElementById('multi-winner-grid');
+            if (!grid) return;
+
+            const count = winnersList.length;
+            let textSizeClass = 'text-base sm:text-xl';
+            let gapClass = 'gap-3';
+            let padClass = 'px-5 py-3';
+
+            if (count > 12) {
+                textSizeClass = 'text-xs sm:text-sm';
+                gapClass = 'gap-2';
+                padClass = 'px-3.5 py-2';
+            } else if (count > 6) {
+                textSizeClass = 'text-sm sm:text-base';
+                gapClass = 'gap-2.5';
+                padClass = 'px-4 py-2.5';
+            }
+
+            grid.className = `flex flex-wrap items-center justify-center w-full max-w-[95vw] mx-auto px-3 py-3 ${gapClass}`;
+            grid.innerHTML = winnersList.map((w, idx) => `
+                <div class="winner-bubble-pill inline-flex items-center gap-2.5 ${padClass} rounded-full border border-neonGold/80 max-w-full" style="animation-delay: ${Math.min(idx * 40, 400)}ms">
+                    <span class="w-2.5 h-2.5 rounded-full bg-neonGold shrink-0"></span>
+                    <span class="${textSizeClass} font-black text-white truncate">${escapeHtml(w.name)}</span>
+                    ${w.meta ? `<span class="text-[11px] font-bold text-neonCyan hidden sm:inline truncate">(${escapeHtml(w.meta)})</span>` : ''}
+                </div>
+            `).join('');
+        }
+
+        function confirmWinners(removeFromPool) {
+            if (state.currentCandidates.length > 0) {
+                recordWinnersToHistory(state.currentCandidates, removeFromPool);
+            }
+            closeWinnerModal();
+        }
+
+        function closeAutoRemovedModal() {
+            closeWinnerModal();
+        }
+
+        function redrawFromModal() {
+            closeWinnerModal();
+            startDraw();
+        }
+
+        function closeWinnerModal() {
+            const modal = document.getElementById('winner-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+            state.currentCandidates = [];
+            state.highlightedIds = new Set();
+            refreshAllUI(false);
+        }
+
+        /**
+         * Menampilkan notifikasi toast singkat di pojok kanan bawah layar.
+         */
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container || !message) return;
+
+            const toast = document.createElement('div');
+            const isWarn = type === 'warn';
+            toast.className = `px-4 py-2.5 rounded-2xl border backdrop-blur-xl shadow-xl text-xs font-extrabold transition-all duration-300 opacity-0 translate-y-2 ${
+                isWarn
+                    ? 'bg-amber-500/20 border-amber-400/50 text-amber-200'
+                    : 'bg-[#0C0C14]/90 border-neonCyan/45 text-neonCyan'
+            }`;
+            toast.innerText = message;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('opacity-0', 'translate-y-2');
+                toast.classList.add('opacity-100', 'translate-y-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.remove('opacity-100', 'translate-y-0');
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => {
+                    toast.remove();
+                }, 300);
+            }, 2600);
+        }
+
+        function initLaserPointer() {
+            const dot = document.getElementById('laser-pointer-dot');
+            if (!dot) return;
+
+            document.addEventListener('mousemove', (e) => {
+                if (state.settings.laserCursor === false) return;
+                dot.style.opacity = '1';
+                dot.style.transform = `translate3d(${e.clientX - 5}px, ${e.clientY - 5}px, 0)`;
+
+                const target = e.target;
+                const isClickable = target && (target.closest('button') || target.closest('select') || target.closest('label') || target.closest('[role="button"]'));
+                dot.classList.toggle('is-hovering', !!isClickable);
+            }, { passive: true });
+
+            document.addEventListener('mousedown', () => dot.classList.add('is-clicking'));
+            document.addEventListener('mouseup', () => dot.classList.remove('is-clicking'));
+            document.addEventListener('mouseleave', () => { dot.style.opacity = '0'; });
+        }
+
+        function initTitleSync() {
+            const t1 = document.getElementById('event-title');
+            const t2 = document.getElementById('event-title-mobile');
+            [t1, t2].forEach((el, idx) => {
+                if (!el) return;
+                el.addEventListener('input', () => {
+                    const val = el.innerText.trim() || 'GRAND DOORPRIZE 2026';
+                    try { localStorage.setItem(STORAGE_KEYS.TITLE, val); } catch (e) {}
+                    const other = idx === 0 ? t2 : t1;
+                    if (other && other.innerText !== el.innerText) other.innerText = el.innerText;
+                });
+            });
+        }
+
+        window.addEventListener('keydown', (e) => {
+            const activeTag = document.activeElement ? document.activeElement.tagName : '';
+            const isEditable = document.activeElement && (document.activeElement.isContentEditable || activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT');
+            if (isEditable) return;
+
+            if (e.code === 'Space') {
+                e.preventDefault();
+                const modalOpen = !document.getElementById('winner-modal').classList.contains('hidden');
+                if (modalOpen) {
+                    if (state.settings.autoRemoveWinners) {
+                        closeAutoRemovedModal();
+                    } else {
+                        confirmWinners(true);
+                    }
+                } else if (state.isSpinning && state.settings.drawMode === 'manual') {
+                    stopManualDraw();
+                } else {
+                    startDraw();
+                }
+            } else if (e.key.toLowerCase() === 'h') {
+                e.preventDefault();
+                toggleBottomLeftStageElements();
+            } else if (e.code === 'Tab' || e.key.toLowerCase() === 's') {
+                e.preventDefault();
+                const drawer = document.getElementById('operator-drawer');
+                if (drawer.classList.contains('translate-x-full')) {
+                    openDrawer('participants');
+                } else {
+                    closeDrawer();
+                }
+            } else if (e.key.toLowerCase() === 'f') {
+                toggleFullscreen();
+            }
+        });
+
+        window.addEventListener('resize', () => {
+            rebuildFloatingArena(false);
+            const modalOpen = !document.getElementById('winner-modal').classList.contains('hidden');
+            if (modalOpen && state.currentCandidates.length > 1) {
+                renderAutoFitMultiWinners(state.currentCandidates);
+            }
+        });
+
+        window.onload = function() {
+            loadFromStorage();
+            if (state.participants.length === 0) {
+                state.participants = SAMPLE_PARTICIPANTS.map(parseParticipantLine).filter(Boolean);
+            }
+            if (state.prizes.length === 0) {
+                state.prizes = [{ ...DEFAULT_INITIAL_PRIZE }];
+                state.activePrizeId = DEFAULT_INITIAL_PRIZE.id;
+            } else if (!state.activePrizeId) {
+                state.activePrizeId = state.prizes[0].id;
+            }
+            applySettingsToUI();
+            refreshAllUI(true);
+            initLaserPointer();
+            initTitleSync();
+            startPhysicsLoop();
+        };
+    </script>
+</body></html>
